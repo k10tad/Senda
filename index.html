@@ -14,7 +14,7 @@
     <link rel="apple-touch-icon" href="./assets/icon/apple-touch-icon.png?v=4">
     <link rel="apple-touch-icon-precomposed" href="./assets/icon/apple-touch-icon.png?v=4">
     <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon/icon-192.png?v=4">
-    <link rel="stylesheet" href="style.css?v=27">
+    <link rel="stylesheet" href="style.css?v=28">
 <link rel="stylesheet" href="style-room-refresh.css?v=18">
 <link rel="stylesheet" href="style-dime.css?v=3">
 </head>
@@ -60,10 +60,10 @@
         <section class="onboarding-step" data-onboarding-step="weather" aria-hidden="true">
             <div class="onboarding-count">02 / 02</div>
             <h1>どこの空を見とこか？</h1>
-            <p>気象情報を見張る地域選んどって。まあ画面の街名はMadridのままやけどな。</p>
-            <label class="onboarding-field" for="onboardingPrefecture">
-                <span>観測する都道府県</span>
-                <select id="onboardingPrefecture"></select>
+            <p>気象情報を見張る市区町村を教えてや。まあ画面の街名はMadridのままやけどな。</p>
+            <label class="onboarding-field" for="onboardingWeatherRegion">
+                <span>観測する市区町村</span>
+                <input id="onboardingWeatherRegion" type="text" maxlength="80" autocomplete="address-level2" placeholder="例：吹田市">
             </label>
             <div class="onboarding-actions">
                 <button id="onboardingBack" class="onboarding-secondary" type="button">戻る</button>
@@ -71,6 +71,18 @@
             </div>
         </section>
     </form>
+</div>
+
+<div id="weatherReregistrationPrompt" class="weather-reregistration-prompt" hidden role="dialog" aria-modal="true" aria-labelledby="weatherReregistrationTitle">
+    <section class="weather-reregistration-card">
+        <div class="weather-reregistration-kicker">WEATHER UPDATE</div>
+        <h2 id="weatherReregistrationTitle">観測地点、もう一度教えてや。</h2>
+        <p>天気と気圧を、市区町村まで細かく見られるようになった。Settingsで今の観測地点を登録し直してな。</p>
+        <div class="weather-reregistration-actions">
+            <button id="weatherReregistrationLater" class="onboarding-secondary" type="button">あとで</button>
+            <button id="weatherReregistrationOpenSettings" class="onboarding-primary" type="button">観測地点を登録</button>
+        </div>
+    </section>
 </div>
 
 <div class="moonlight-sky" aria-hidden="true">
@@ -288,13 +300,14 @@
                 <h2 id="weatherSettingsTitle">天気・気圧の地域</h2>
             </div>
 
-            <label class="settings-field" for="weatherPrefecture">
-                <span>観測する都道府県</span>
-                <select id="weatherPrefecture" aria-describedby="weatherLocationNote"></select>
+            <label class="settings-field" for="weatherRegionInput">
+                <span>観測する市区町村</span>
+                <input id="weatherRegionInput" type="text" maxlength="80" autocomplete="address-level2" placeholder="例：吹田市" aria-describedby="weatherLocationNote weatherResolvedLocation">
             </label>
             <p id="weatherLocationNote" class="settings-note">
-                天気・気圧は選択地域の代表地点から取得します。ホームの表記はMADRID。
+                地域を変更した時だけ検索し、以後は保存した座標から天気・気圧を取得します。ホームの表記はMADRID。
             </p>
+            <p id="weatherResolvedLocation" class="settings-note weather-resolved-location"></p>
         </section>
 
         <section class="settings-panel" aria-labelledby="voiceSettingsTitle">
@@ -586,7 +599,7 @@
 <script src="js/stay-mode.js?v=4"></script>
 <script src="js/typewriter.js?v=2"></script>
 <script src="js/voice.js?v=7"></script>
-<script src="js/settings.js?v=5"></script>
+<script src="js/settings.js?v=6"></script>
 <script src="js/companion-days.js?v=1"></script>
 <script src="js/birthday.js?v=2"></script>
 <script src="js/sant-jordi.js?v=6"></script>
@@ -603,7 +616,7 @@
 <script src="js/sleep.js?v=15"></script>
 <script src="js/mood.js?v=3"></script>
 <script src="js/memory.js"></script>
-<script src="js/weather.js?v=3"></script>
+<script src="js/weather.js?v=4"></script>
 <script src="js/clock.js?v=2"></script>
 <script src="js/navigation.js?v=5"></script>
 <script src="js/companion-engine.js?v=5"></script>

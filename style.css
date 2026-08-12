@@ -1590,6 +1590,97 @@ body.alarm-mode::before {
     transform: translateY(0);
 }
 
+.weather-resolved-location {
+    color: rgba(238, 215, 160, 0.86);
+}
+
+.weather-reregistration-prompt {
+    position: fixed;
+    inset: 0;
+    z-index: 10050;
+    display: grid;
+    place-items: center;
+    padding: max(20px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+    background: rgba(6, 10, 6, 0.78);
+    backdrop-filter: blur(12px);
+}
+
+.weather-reregistration-prompt[hidden] {
+    display: none !important;
+}
+
+.weather-reregistration-card {
+    position: relative;
+    width: min(480px, 100%);
+    box-sizing: border-box;
+    padding: clamp(26px, 7vw, 38px);
+    overflow: hidden;
+    border: 1px solid rgba(211, 177, 103, 0.42);
+    border-radius: 24px;
+    background:
+        linear-gradient(135deg, rgba(255, 255, 255, 0.035), transparent 38%),
+        linear-gradient(155deg, rgba(39, 52, 31, 0.98), rgba(17, 25, 15, 0.99));
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(246, 224, 169, 0.1);
+    color: #f1e5c3;
+    text-align: center;
+}
+
+.weather-reregistration-card::before {
+    content: "";
+    position: absolute;
+    inset: 8px;
+    border: 1px solid rgba(211, 177, 103, 0.13);
+    border-radius: 17px;
+    pointer-events: none;
+}
+
+.weather-reregistration-kicker {
+    color: #c9a967;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 11px;
+    letter-spacing: 0.28em;
+}
+
+.weather-reregistration-card h2 {
+    margin: 13px 0 12px;
+    color: #f4e7c3;
+    font-size: clamp(22px, 6vw, 28px);
+    font-weight: 500;
+    line-height: 1.45;
+}
+
+.weather-reregistration-card p {
+    margin: 0;
+    color: rgba(238, 229, 199, 0.76);
+    font-size: 14px;
+    line-height: 1.9;
+}
+
+.weather-reregistration-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+    gap: 10px;
+    margin-top: 24px;
+}
+
+.weather-reregistration-actions button {
+    width: 100%;
+}
+
+body.weather-reregistration-open {
+    overflow: hidden;
+}
+
+@media screen and (max-width: 480px) {
+    .weather-reregistration-actions {
+        grid-template-columns: 1fr;
+    }
+
+    .weather-reregistration-actions .onboarding-primary {
+        order: -1;
+    }
+}
+
 @media screen and (max-width: 768px) {
     .settings-page-shell {
         width: min(100% - 28px, 560px);
