@@ -11,6 +11,20 @@
     const PREVIEW_PARAM = "preview";
 
     const activities = {
+        nap: {
+            label: "昼寝中",
+            image: "assets/activity-nap.jpg",
+            duration: [25, 60],
+            hours: [9, 17],
+            silent: true
+        },
+        pondering: {
+            label: "物思いに耽ってる",
+            image: "assets/activity-pondering.jpg",
+            duration: [25, 65],
+            hours: [4, 14],
+            silent: true
+        },
         work: {
             label: "仕事中",
             image: "assets/activity-work.jpg",
@@ -105,7 +119,22 @@
         if ((hour >= 6 && hour < 10) || hour >= 21) add("shower", 5);
         if (hour >= 18 || hour < 2) add("drink", 6);
 
+        if (hour >= 9 && hour < 17) add("nap", 3);
+        if (hour >= 4 && hour < 14) add("pondering", 3);
         return pool.length ? pool : ["reading"];
+    }
+
+    function allowed(name, now = new Date()) {
+        const hours = activities[name].hours;
+        return !hours || (now.getHours() >= hours[0] && now.getHours() < hours[1]);
+    }
+
+    function limitUntil(name, until, now = new Date()) {
+        const hours = activities[name].hours;
+        if (!hours) return until;
+        const end = new Date(now);
+        end.setHours(hours[1], 0, 0, 0);
+        return Math.min(until, end.getTime());
     }
 
     function pickNext() {
@@ -150,7 +179,7 @@
 
     function scheduleAmbientSound() {
         clearTimeout(soundTimer);
-        if (previewName || !canShow() || !currentName) return;
+        if (previewName || !canShow() || !currentName || activities[currentName].silent) return;
 
         const range = activities[currentName].soundDelay || [15, 35];
         const delay = (range[0] + Math.random() * (range[1] - range[0])) * 1000;
@@ -178,7 +207,7 @@
         if (!activities[name]) return;
 
         currentName = name;
-        const until = Date.now() + randomDuration(name);
+        const until = limitUntil(name, Date.now() + randomDuration(name));
         save(name, until);
         render();
         scheduleChange(until);
@@ -186,6 +215,7 @@
 
         if (
             announceSound
+            && !activities[name].silent
             && canShow()
             && typeof playSendaActivitySound === "function"
         ) {
@@ -197,10 +227,10 @@
         sessionOverride = false;
         const saved = readSaved();
 
-        if (saved && saved.until > Date.now()) {
+        if (saved && saved.until > Date.now() && allowed(saved.name)) {
             currentName = saved.name;
             render();
-            scheduleChange(saved.until);
+            scheduleChange(limitUntil(saved.name, saved.until));
             scheduleAmbientSound();
             return;
         }
@@ -253,7 +283,7 @@
         clearTimeout(soundTimer);
         render();
 
-        previewSoundPending = playSound !== false;
+        previewSoundPending = playSound !== false && !activities[name].silent;
         if (previewSoundPending) {
             tryPreviewSound();
             document.addEventListener("pointerdown", tryPreviewSound, { passive: true });
@@ -290,6 +320,10 @@
         }
         restoreForIdle();
     }
+
+    document.addEventListener("visibilitychange", function () {
+        if (!document.hidden && !previewName && canShow()) restoreForIdle();
+    });
 
     window.SendaActivity = {
         restoreForIdle,
