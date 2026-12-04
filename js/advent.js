@@ -37,8 +37,8 @@
     if (visual) {
         const icon = document.createElement('button');
         icon.type = 'button'; icon.id = 'openAdventIcon'; icon.className = 'advent-icon';
-        icon.setAttribute('aria-label', 'Harry’s Advent Calendarを開く');
-        icon.title = 'Harry’s Advent Calendar';
+        icon.setAttribute('aria-label', 'DESARMADO ANTE TIを開く');
+        icon.title = 'DESARMADO ANTE TI';
         icon.innerHTML = `<svg viewBox="0 0 32 34" aria-hidden="true" focusable="false"><rect x="5" y="7" width="22" height="23" rx="4"/><path d="M10 4v6m12-6v6M5 14h22"/><text x="16" y="25" text-anchor="middle">24</text><path d="m28 1 .6 2.4L31 4l-2.4.6L28 7l-.6-2.4L25 4l2.4-.6Z"/></svg>`;
         icon.addEventListener('click', open);
         visual.append(icon);
@@ -49,15 +49,15 @@
     }
     const settings = document.createElement('section');
     settings.className = 'settings-panel';
-    settings.innerHTML = `<h2 lang="en">Harry’s Advent Calendar</h2><button type="button" id="openAdventSettings">カレンダーを開く</button>`;
+    settings.innerHTML = `<h2 lang="es">DESARMADO ANTE TI</h2><button type="button" id="openAdventSettings">カレンダーを開く</button>`;
     document.querySelector('.settings-page-shell')?.append(settings);
     const dialog = document.createElement('dialog');
     dialog.id = 'adventDialog';
     dialog.setAttribute('aria-labelledby', 'adventTitle');
     dialog.setAttribute('aria-modal', 'true');
-    dialog.innerHTML = `<div class="advent-shell"><header class="advent-header"><div><p class="advent-kicker">SENDA · DECEMBER</p><h2 id="adventTitle" lang="en">Harry’s Advent Calendar</h2><p lang="es">24 días de amor ― 24日間の愛の言葉</p></div><button type="button" id="adventClose" aria-label="カレンダーを閉じる">閉じる</button></header>
-    <div class="advent-scroll"><label class="advent-year">記録の年 <select id="adventYear"></select></label><p id="adventSaveStatus" role="status"></p>
-    <section id="adventCalendar"><p id="adventProgress"></p><div id="adventGrid" class="advent-grid"></div></section>
+    dialog.innerHTML = `<div class="advent-shell"><header class="advent-header"><p class="advent-kicker">SENDA · DECEMBER</p><button type="button" id="adventClose" aria-label="カレンダーを閉じる">閉じる</button></header>
+    <div class="advent-scroll"><div class="advent-event-heading"><h2 id="adventTitle" lang="es">DESARMADO ANTE TI</h2><p lang="es" class="advent-subtitle">24 susurros de amor con Harry</p><p class="advent-tagline">君の前では、無防備に。</p></div><label class="advent-year">記録の年 <select id="adventYear"></select></label><p id="adventSaveStatus" role="status"></p>
+    <section id="adventCalendar"><div class="advent-event-intro"><p>クリスマスまでの24日間。<br>誰にも明かさなかった男の心を、<br>ひと晩にひとつ、あなたの耳元へ。</p><p lang="en" class="advent-dates">1–24 December</p></div><p id="adventProgress"></p><div id="adventGrid" class="advent-grid"></div></section>
     <article id="adventStory" hidden><button type="button" id="adventBack">24の扉へ戻る</button><h3 id="adventDayTitle" tabindex="-1"></h3><p id="adventScene"></p><div class="advent-stage" id="adventStage" hidden><img id="adventPreviousImage" alt="" aria-hidden="true"><img id="adventImage" alt=""></div>
     <div class="advent-controls"><button type="button" id="adventPlay">音声を再生</button><button type="button" id="adventRestart">最初から</button><label>再生位置 <input id="adventSeek" type="range" min="0" max="0" step="0.1" value="0" disabled></label><output id="adventTime">0:00 / 0:00</output></div><p id="adventAudioStatus" role="status"></p>
     <div id="adventJapanese" class="advent-text" lang="ja"></div><details><summary>原文を読む</summary><div id="adventOriginal" class="advent-text"></div></details>

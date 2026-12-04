@@ -16,3 +16,41 @@ body.dime-open .advent-icon{opacity:0;pointer-events:none}
 @media(max-width:520px){.senda-presence-visual .advent-icon{left:12px;bottom:82px;width:44px;height:46px}}
 
 .advent-icon-invitation{position:absolute;z-index:4;left:clamp(68px,18vw,84px);bottom:calc(clamp(18px,4.4vw,40px) + 68px);max-width:calc(100% - 150px);margin:0;padding:7px 9px;border:1px solid #9b855c66;border-radius:8px;background:#101e18ed;color:#e6d2a3;font-size:11px;line-height:1.5;pointer-events:none}.advent-icon-invitation[hidden]{display:none}body.dime-open .advent-icon-invitation{display:none}@media(max-width:520px){.advent-icon-invitation{left:64px;bottom:82px}}
+
+/* Havenと共通の構成。Sendaのオリーブ・真鍮色。 */
+#adventDialog{border-color:#96825b;background:#101c16;box-shadow:0 24px 90px #000a,inset 0 1px 0 #e2cf9b18;font-family:Georgia,"Times New Roman","Yu Mincho",serif}
+.advent-header{background:linear-gradient(135deg,#29352480,transparent);border-bottom-color:#b8a16c40}
+#adventDialog .advent-door{background:linear-gradient(145deg,#2a3929,#14231b);border-style:solid;border-color:#a28d595c;box-shadow:inset 0 0 0 3px #0a151680,0 4px 12px #0002;border-radius:12px}
+#adventDialog .advent-door.is-opened{background:#30402e!important;border-color:#baa06a99}
+#adventDialog .advent-door.is-special{background:linear-gradient(145deg,#455037,#202d21)}
+#adventDialog .advent-door:not(:disabled):hover{border-color:#d8be81}
+#adventDialog button{transition:background .2s,border-color .2s}
+#adventDialog #adventClose{min-width:64px}
+#adventAudioStatus:empty,#adventSaveStatus:empty{display:none}
+.advent-card{background:linear-gradient(135deg,#33432b,#152319);border-color:#bca16b}
+.advent-signature{color:#d7c695}
+.advent-special{background:linear-gradient(145deg,#293625,#101c16 65%,#3c3524)!important}
+.advent-controls output{font-variant-numeric:tabular-nums;font-size:.9rem;color:#c6c3b2}
+@media(prefers-reduced-motion:reduce){#adventDialog button{transition:none}}
+
+/* Compact modal within the iPhone safe area; only content scrolls. */
+#adventDialog{
+ position:fixed;inset:max(20px,env(safe-area-inset-top,0px)) 0 max(20px,env(safe-area-inset-bottom,0px));
+ margin:auto;transform:none;min-height:0;
+ height:min(680px,76vh);height:min(680px,76svh);
+ max-height:calc(100vh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 40px);
+ max-height:calc(100svh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 40px);
+ overflow:hidden;
+}
+#adventDialog .advent-shell{height:100%;min-height:0;overflow:hidden}
+#adventDialog .advent-header{flex:0 0 auto;align-items:center;padding:10px 14px;min-height:64px;gap:12px}
+#adventDialog .advent-header .advent-kicker{margin:0;font-size:11px;letter-spacing:.16em}
+#adventDialog #adventClose{position:static;flex:0 0 auto;font-size:14px;min-height:44px;padding:8px 12px}
+#adventDialog .advent-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:20px 18px 28px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.advent-event-heading{text-align:center;margin:0 0 24px}
+#adventDialog #adventTitle{font:400 clamp(20px,5.2vw,30px)/1.3 Georgia,serif;letter-spacing:.06em;color:#eddfba;margin:0 0 10px;overflow-wrap:anywhere}
+.advent-subtitle{font:italic 14px/1.6 Georgia,serif;color:#c9b885;margin:0}
+.advent-tagline{font-size:14px;line-height:1.8;color:#e2ddcc;margin:12px 0 0}
+.advent-event-intro{text-align:center;font-size:13px;line-height:2;color:#c7c7b7;margin:22px 0}
+.advent-dates{letter-spacing:.14em;font-size:11px;color:#c9b885}
+@media(max-width:420px){#adventDialog .advent-scroll{padding:18px 12px 24px}}
