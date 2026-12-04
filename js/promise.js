@@ -122,6 +122,7 @@
     }
 
     function openOffer(now = new Date()) {
+        if (window.SendaAdvent?.isOpen?.()) { clearTimeout(offerTimer); offerTimer=setTimeout(() => openOffer(), 15000); return false; }
         const existing = todayRecord(false, now);
         if (existing && existing.status !== "new") return false;
         if (document.body.classList.contains("onboarding-open")) return false;
@@ -270,6 +271,7 @@
     }
 
     function checkReturnPromise() {
+        if (window.SendaAdvent?.isOpen?.()) { clearTimeout(returnTimer); returnTimer=setTimeout(checkReturnPromise,15000); return false; }
         const record = todayRecord();
         if (!record || record.type !== "return" || record.status !== "promised") return false;
         if (Date.now() < returnTarget(record)) return false;

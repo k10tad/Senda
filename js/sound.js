@@ -1,3 +1,4 @@
+let adventAudioHeld=false, adventAudioSnapshot=[], adventAudioRevision=0, adventHeldRevision=0;
 //========================
 // Senda Audio Engine
 // 音声はこのファイルだけが管理する
@@ -147,6 +148,7 @@ function setSendaVoiceDucking(active) {
 }
 
 function safePlay(audio) {
+    if (adventAudioHeld && audio !== sendaAudio.alarm) return Promise.resolve(false);
     if (!audio) return Promise.resolve(false);
     try {
         const result = audio.play();
@@ -168,6 +170,7 @@ function stopAudio(audio, reset = true) {
 }
 
 function replay(audio) {
+    if (adventAudioHeld && audio !== sendaAudio.alarm) return;
     stopAudio(audio);
     safePlay(audio);
 }
@@ -234,6 +237,7 @@ function chooseDifferent(list) {
 }
 
 function playThroatSound() {
+    if (adventAudioHeld) return;
     if (audioMode !== "work") return;
     stopAudio(sendaAudio.throat);
     safePlay(sendaAudio.throat);
@@ -299,6 +303,12 @@ function scheduleSleepDeepBreath() {
 }
 
 function setMode(nextMode) {
+    adventAudioRevision++;
+    if (nextMode === 'alarm' && window.SendaAdvent?.isOpen?.()) {
+        window.SendaAdvent.close({resume:false});
+        if (typeof showSendaPage === 'function') showSendaPage('sleep', {silent:true});
+        document.getElementById('alarmWakeButton')?.focus();
+    }
     desiredAudioMode = nextMode;
     clearAudioTimers();
     stopAllAudioElements();
@@ -413,6 +423,7 @@ function playPageStepSound() {
 }
 
 function playSendaActivitySound(activityName) {
+    if (adventAudioHeld) return false;
     if (!audioUnlocked || audioMode !== "idle") return false;
     if (document.body.dataset.sendaPage !== "home") return false;
     if (window.SendaVoice?.isPlaying?.()) return false;
@@ -488,6 +499,7 @@ function playSendaActivitySound(activityName) {
 }
 
 function playSendaStaySound(activityName) {
+    if (adventAudioHeld) return false;
     if (!audioUnlocked || audioMode !== "idle") return false;
     if (document.body.dataset.sendaPage !== "home") return false;
     if (window.SendaVoice?.isPlaying?.()) return false;
@@ -610,3 +622,21 @@ document.addEventListener("keydown", unlockAudio, {
     once: true,
     capture: true
 });
+
+// Calendar pauses only the existing mix. Never restart previously stopped audio.
+window.SendaAdventAudio = {
+    suspend() {
+        if (adventAudioHeld) return;
+        adventAudioHeld = true; adventHeldRevision = adventAudioRevision;
+        adventAudioSnapshot = [...Object.values(sendaAudio), sendaActivityAudio]
+            .filter(audio => audio !== sendaAudio.alarm && !audio.paused && !audio.ended)
+            .map(audio => ({audio, src: audio.src}));
+        adventAudioSnapshot.forEach(({audio}) => audio.pause());
+    },
+    release(resume = true) {
+        adventAudioHeld = false;
+        const snapshot = adventAudioSnapshot; adventAudioSnapshot = [];
+        if (!resume || document.hidden || adventHeldRevision !== adventAudioRevision || audioMode === "alarm") return;
+        snapshot.forEach(({audio,src}) => {if(audio.src === src && audio.paused) safePlay(audio);});
+    }
+};

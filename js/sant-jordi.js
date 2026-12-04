@@ -200,6 +200,7 @@
     }
 
     function openGift(year = new Date().getFullYear(), create = true) {
+        if (window.SendaAdvent?.isOpen?.()) { setTimeout(() => openGift(year, create), 15000); return; }
         let record = loadHistory().find(item => item.year === Number(year));
         if (!record && create) record = getGift(year, true);
         if (record && !record.revealedAt) {

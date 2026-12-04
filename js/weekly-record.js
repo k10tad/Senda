@@ -292,6 +292,7 @@
     }
 
     function anotherOverlayOpen() {
+        if (window.SendaAdvent?.isOpen?.()) return true;
         const blockingIds = [
             "sendaPromiseOverlay",
             "huellaOverlay",
@@ -306,6 +307,7 @@
     }
 
     function openReport(options = {}) {
+        if (window.SendaAdvent?.isOpen?.()) { clearTimeout(retryTimer); retryTimer=setTimeout(() => openReport(options), RETRY_DELAY_MS); return false; }
         const now = options.now instanceof Date ? options.now : new Date();
         const summary = summarize(now);
         const shown = shownWeeks();

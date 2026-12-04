@@ -131,6 +131,7 @@
 
     const lastPlayedByGroup = {};
     let currentVoice = null;
+    let adventHeld=false, adventPreviousAudio=null;
     let welcomePlayed = false;
 
     function setBackgroundDuck(active) {
@@ -172,6 +173,7 @@
     }
 
     function play(key, target, options = {}) {
+        if (adventHeld) return null;
         const line = lines[key];
         if (!line) return null;
 
@@ -284,6 +286,17 @@
     }
 
     window.SendaVoice = {
+        getVolume: () => VOICE_VOLUME,
+        suspendForAdvent() {
+            adventHeld=true;
+            adventPreviousAudio=currentVoice && !currentVoice.paused && !currentVoice.ended ? currentVoice : null;
+            currentVoice?.pause();
+        },
+        releaseFromAdvent(resume=true) {
+            adventHeld=false;
+            const previous=adventPreviousAudio; adventPreviousAudio=null;
+            if(resume && !document.hidden && previous && currentVoice===previous) previous.play().catch(()=>{});
+        },
         lines,
         groups,
         rareRate: HARRY_CHAT_RARE_RATE,
