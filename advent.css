@@ -54,3 +54,15 @@ body.dime-open .advent-icon{opacity:0;pointer-events:none}
 .advent-event-intro{text-align:center;font-size:13px;line-height:2;color:#c7c7b7;margin:22px 0}
 .advent-dates{letter-spacing:.14em;font-size:11px;color:#c9b885}
 @media(max-width:420px){#adventDialog .advent-scroll{padding:18px 12px 24px}}
+
+#adventJapanese .eve-narration, #adventJapanese .eve-dialogue {
+  margin: 0 0 1em; text-align:left; line-height: 1.95; overflow-wrap:anywhere;
+}
+#adventJapanese .eve-narration {
+  font-size: .9rem; color: #d9c598; margin-block: 1.55em;
+  padding-inline-start: .85em; border-inline-start: 1px solid #cdb47755;
+}
+#adventJapanese .eve-narration + .eve-narration {margin-top: -.6em}
+#adventJapanese .eve-dialogue {color: #f5f2ea; font-size:1rem}
+#adventJapanese .eve-dialogue::before {content:'「'}
+#adventJapanese .eve-dialogue::after {content:'」'}

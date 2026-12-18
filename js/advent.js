@@ -114,6 +114,58 @@
         window.SendaAdventAudio?.release(resume); window.SendaVoice?.releaseFromAdvent?.(resume);
         if (returnFocus?.isConnected && resume) returnFocus.focus();
     }
+    // Keys count completed subtitle paragraphs, not audio seconds.
+    const eveNarration = {
+        "0": "クリスマス・イヴ。アンダルシアの海辺の家。\n\n窓の向こうには、月明かりを受けた静かな冬の海が広がっている。暖炉では薪が時折小さく爆ぜ、琥珀色の光が革張りのソファを照らしていた。\n\nハリーは吸いかけの煙草を灰皿に押しつけると、隣に座るあなたへ腕を伸ばした。",
+        "2": "腰に回された大きな腕が、あなたの身体を引き寄せる。",
+        "3": "いつものように口元には笑みを浮かべている。それでも、胸元のドッグタグを指先で弄ぶ仕草には、珍しく落ち着きがなかった。",
+        "6": "あなたが笑うより先に、ハリーのほうが吹き出した。ひとつ咳払いをして、ようやく指がドッグタグを離れる。",
+        "9": "その指が、今度はあなたの指先にそっと触れた。",
+        "15": "しばらくそうして手を繋いでいた。やがてハリーは空いた手をソファの脇へ伸ばし、小さな箱をあなたの掌に載せた。",
+        "16": "蓋を開けると、細い金の鎖の先に、小さなオリーブの葉がひとつ。暖炉の火が揺れるたび、細かく刻まれた葉脈に光が走る。",
+        "17": "顔を上げると、ハリーは箱の中よりも、あなたの表情をよほど熱心に眺めていた。",
+        "22": "葉の先を指の腹でひと撫でしてから、ハリーは金の鎖をつまみ上げた。",
+        "25": "首筋にひやりと鎖が触れる。留め具を一度取り落としかけて、背中の向こうで小さく息を呑む音がした。",
+        "27": "胸元に落ち着いた葉を、二人で上から覗き込む。肩に、温かい唇が触れた。",
+        "29": "背中からすっぽりと抱き込まれる。耳のすぐそばで、ハリーがゆっくりと息を吐いた。",
+        "33": "笑い声と一緒に、背中に触れた胸が震えた。あなたが振り向こうとすると、肩に顎を載せたまま、片方の眉を上げてみせる。",
+        "38": "窓の外で、波が一度、長く引いていった。腰に回っていた腕が少し緩む。",
+        "39": "身体を向けると、大きな掌があなたの頬を包んだ。火の明かりが、オリーブ色の瞳の奥で揺れている。",
+        "48": "額がそっと重なった。鼻先が触れ合うほどの距離で、ハリーはまっすぐにあなたを見ていた。",
+        "51": "頬を撫でていた親指が止まる。ひとつずつ、言葉を選ぶように声が低くなった。",
+        "57": "頬に添えられた手にあなたが自分の手を重ねると、ハリーは目を閉じた。重ねた指の隙間に、そっと彼の指が絡む。",
+        "59": "唇がゆっくりと重なる。",
+        "60": "唇が離れても、額は触れたままだった。先に照れたのは、どうやらハリーのほうらしい。",
+        "65": "いつもなら軽口のひとつでも続くところで、ハリーはあなたの肩に顔を埋めた。",
+        "69": "薪が崩れて、小さな火の粉が舞った。二人で黙っていると、さっきまで遠かった波の音が、すぐそこまで届いた。",
+        "71": "あなたが腕を広げると、ハリーはソファに横になり、あなたの胸元に頭を預けた。髪に指を通すたび、瞼がゆっくりと落ちていく。",
+        "74": "ふいに顔を上げ、耳元まで唇を寄せる。",
+        "75": "頬をかすめた吐息に、ほんの少し笑いが混じった。",
+        "76": "ハリーの頭がふたたび腕の中に戻ってきた。やがて、胸元の小さなオリーブの葉が、二人の呼吸に合わせて静かに揺れ始めた。"
+};
+    function renderJapanese(entry) {
+        const container = $('adventJapanese');
+        const text = personalized(entry.ja);
+        container.textContent = text;
+        if (entry.day !== 24) return;
+        const lines = text.trim().split(/\r?\n\s*\r?\n/);
+        if (lines.length !== 76) return;
+        const story = document.createDocumentFragment();
+        function paragraph(value, kind) {
+            const p = document.createElement('p');
+            p.className = kind;
+            p.textContent = value;
+            story.append(p);
+        }
+        for (let i = 0; i <= lines.length; i++) {
+            if (eveNarration[i]) {
+                for (const part of eveNarration[i].split('\n\n')) paragraph(part, 'eve-narration');
+            }
+            if (i < lines.length) paragraph(lines[i], 'eve-dialogue');
+        }
+        container.replaceChildren(story);
+    }
+
     function showDay(day) {
         if (!isUnlocked(year,day)) return;
         stopPlayer(); selected = data.days[day-1]; manualCard = false; imageSource = '';
@@ -125,7 +177,7 @@
         dialog.classList.toggle('advent-special', day === 24);
         $('adventDayTitle').textContent = `12月${day}日｜${selected.theme}`;
         $('adventScene').textContent = ''; $('adventScene').hidden = true;
-        $('adventJapanese').textContent = personalized(selected.ja); $('adventOriginal').textContent = personalized(selected.original);
+        renderJapanese(selected); $('adventOriginal').textContent = personalized(selected.original);
         $('adventOriginal').lang = selected.language;
         $('adventOriginal').parentElement.open = false;
         $('adventCardButton').hidden = day !== 24; card.hidden = true;
