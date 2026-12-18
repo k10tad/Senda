@@ -66,3 +66,20 @@ body.dime-open .advent-icon{opacity:0;pointer-events:none}
 #adventJapanese .eve-dialogue {color: #f5f2ea; font-size:1rem}
 #adventJapanese .eve-dialogue::before {content:'「'}
 #adventJapanese .eve-dialogue::after {content:'」'}
+
+/* Advent 1–24 Dec; archive remains in Settings throughout the year. */
+.senda-presence-visual .advent-icon[hidden],
+.senda-presence-visual .advent-icon-invitation[hidden]{display:none!important}
+.advent-history-button{width:100%;margin-top:14px}
+/* Fixed square viewport: original portrait/landscape ratios remain intact. */
+#adventDialog .advent-gallery{width:100%;min-width:0;margin:18px auto 0}
+#adventDialog .advent-stage{position:relative;width:min(100%,420px);aspect-ratio:1/1;margin:0 auto;overflow:hidden;background:#131b15;border:1px solid #74684b66;border-radius:12px}
+#adventDialog .advent-stage img{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:contain;object-position:center;background:#131b15;display:block}
+#adventDialog .advent-stage #adventImage{position:absolute;z-index:1}
+#adventDialog .advent-stage #adventPreviousImage{z-index:0}
+#adventImageError{position:absolute;inset:0;display:grid;place-content:center;padding:20px;text-align:center;margin:0;color:#dbd1b8}
+#adventDialog .advent-gallery-controls{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;max-width:420px;margin:10px auto 0}
+#adventDialog .advent-gallery-controls button{font-size:1.4rem;padding:6px}
+#adventSceneCaption{font-size:.82rem;line-height:1.5;text-align:center;margin:0;color:#d6c4a1;overflow-wrap:anywhere}
+#adventDialog #adventAutoScene{display:block;margin:8px auto 0;font-size:.85rem}
+@media(prefers-reduced-motion:reduce){#adventDialog .advent-stage img{animation:none;transition:none}}
