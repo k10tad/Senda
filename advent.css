@@ -83,3 +83,17 @@ body.dime-open .advent-icon{opacity:0;pointer-events:none}
 #adventSceneCaption{font-size:.82rem;line-height:1.5;text-align:center;margin:0;color:#d6c4a1;overflow-wrap:anywhere}
 #adventDialog #adventAutoScene{display:block;margin:8px auto 0;font-size:.85rem}
 @media(prefers-reduced-motion:reduce){#adventDialog .advent-stage img{animation:none;transition:none}}
+
+
+/* 聖夜の贈り物：Havenと共通の開封演出、Sendaのオリーブと真鍮の色調。 */
+#adventDialog .advent-gift-button{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;width:100%;padding:24px 16px;margin:24px 0 8px;min-height:120px;border:1px solid #a58c60;border-radius:14px;background:radial-gradient(ellipse at 50% 35%,#4d402c44,transparent 70%),linear-gradient(145deg,#30412d,#142219);color:#f5e2b9}
+.advent-gift-box{position:relative;display:block;width:72px;height:51px;margin-top:13px;border:1px solid #bba06b;border-radius:4px;background:linear-gradient(100deg,#26382a,#455139 54%,#17291d);box-shadow:0 8px 18px #0005}
+.advent-gift-box::before{content:"";position:absolute;left:-4px;right:-4px;top:-5px;height:14px;z-index:1;border:1px solid #bba06b;border-radius:4px;background:linear-gradient(90deg,#46543c,#203226)}
+.advent-gift-box::after{content:"";position:absolute;top:-5px;bottom:0;left:calc(50% - 5px);width:10px;z-index:2;background:linear-gradient(90deg,#ac8751,#ebd4a2,#a78248)}
+.advent-gift-box>span{position:absolute;left:50%;top:-15px;width:38px;height:16px;transform:translateX(-50%)}
+.advent-gift-box>span::before,.advent-gift-box>span::after{content:"";position:absolute;top:0;width:19px;height:12px;border:3px solid #d9bf89}
+.advent-gift-box>span::before{left:0;border-radius:70% 48% 5% 60%;transform:rotate(22deg)}
+.advent-gift-box>span::after{right:0;border-radius:48% 70% 60% 5%;transform:rotate(-22deg)}
+#adventDialog .advent-card:not([hidden]){display:flex;flex-direction:column}
+#adventDialog .advent-gift-photo{display:block;width:100%;height:auto;max-height:70dvh;object-fit:contain;border-radius:8px;margin:0 0 18px;order:-1}
+#adventDialog .advent-card p{white-space:pre-wrap}
