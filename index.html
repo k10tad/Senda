@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="style-room-refresh.css?v=18">
 <link rel="stylesheet" href="style-dime.css?v=3">
 <link rel="stylesheet" href="advent.css?v=6">
+<link rel="stylesheet" href="style-navigation-preview.css?v=voice-1">
 </head>
 
 <body class="splash-active" data-senda-page="home">
@@ -61,7 +62,7 @@
         <section class="onboarding-step" data-onboarding-step="weather" aria-hidden="true">
             <div class="onboarding-count">02 / 02</div>
             <h1>どこの空を見とこか？</h1>
-            <p>気象情報を見張る市区町村を教えてや。まあ画面の街名はMadridのままやけどな。</p>
+            <p>気象情報を見張る市区町村を教えてや。Livingでそこの空模様を見とくわ。</p>
             <label class="onboarding-field" for="onboardingWeatherRegion">
                 <span>観測する市区町村</span>
                 <input id="onboardingWeatherRegion" type="text" maxlength="80" autocomplete="address-level2" placeholder="例：吹田市">
@@ -306,7 +307,7 @@
                 <input id="weatherRegionInput" type="text" maxlength="80" autocomplete="address-level2" placeholder="例：吹田市" aria-describedby="weatherLocationNote weatherResolvedLocation">
             </label>
             <p id="weatherLocationNote" class="settings-note">
-                地域を変更した時だけ検索し、以後は保存した座標から天気・気圧を取得します。ホームの表記はMADRID。
+                地域を変更した時だけ検索し、以後は保存した座標から天気・気圧を取得します。Livingには登録した観測地点を表示します。
             </p>
             <p id="weatherResolvedLocation" class="settings-note weather-resolved-location"></p>
         </section>
@@ -592,6 +593,7 @@
     <button class="nav-button" type="button" data-page-target="settings">Settings</button>
 </nav>
 
+<script src="js/navigation-preview.js?v=3"></script>
 <script src="js/splash.js?v=3"></script>
 <script src="js/background.js?v=2"></script>
 <script src="js/companion-dialogues.js?v=9"></script>
@@ -602,7 +604,7 @@
 <script src="js/voice.js?v=8"></script>
 <script src="js/settings.js?v=6"></script>
 <script src="js/companion-days.js?v=1"></script>
-<script src="js/birthday.js?v=2"></script>
+<script src="js/birthday.js?v=3"></script>
 <script src="js/sant-jordi.js?v=7"></script>
 <script src="js/huella.js?v=5"></script>
 <script src="js/backup.js?v=2"></script>
@@ -617,16 +619,16 @@
 <script src="js/sleep.js?v=15"></script>
 <script src="js/mood.js?v=3"></script>
 <script src="js/memory.js"></script>
-<script src="js/weather.js?v=4"></script>
+<script src="js/weather.js?v=5"></script>
 <script src="js/clock.js?v=2"></script>
-<script src="js/navigation.js?v=5"></script>
+<script src="js/navigation.js?v=6"></script>
 <script src="js/companion-engine.js?v=5"></script>
 <script>window.USE_COMPANION_ENGINE=true;</script>
 <script src="js/main.js?v=8"></script>
-<script src="js/events.js?v=1"></script>
+<script src="js/events.js?v=2"></script>
  
 <script src="js/advent-data.js?v=3"></script>
 <script src="js/advent-scenes.js?v=4"></script>
-<script src="js/advent.js?v=6"></script>
+<script src="js/advent.js?v=7"></script>
 </body>
 </html>

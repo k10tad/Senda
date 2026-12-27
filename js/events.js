@@ -105,7 +105,9 @@
         const api = window.SendaCompanionDays;
         if (!api) return null;
         const start = api.getStartDate();
-        const days = api.calculateDays(start);
+        const [sy,sm,sd]=start.split("-").map(Number);
+        const days=Math.floor((Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())-Date.UTC(sy,sm-1,sd))/DAY_MS)+1;
+        if(days<1)return null;
         const [year, month, day] = start.split("-").map(Number);
         const years = now.getFullYear() - year;
 
@@ -168,6 +170,47 @@
         return result;
     }
 
+    const dayNumber = date => Date.UTC(date.getFullYear(),date.getMonth(),date.getDate())/DAY_MS;
+    function getSendaEventArchiveStart(now=new Date()) {
+        const saved=window.SendaCompanionDays?.getStartDate?.();
+        if(/^\d{4}-\d{2}-\d{2}$/.test(saved||"")){
+            const [y,m,d]=saved.split("-").map(Number);
+            const date=new Date(y,m-1,d);
+            if(date.getFullYear()===y&&date.getMonth()===m-1&&date.getDate()===d&&dayNumber(date)<=dayNumber(now))return date;
+        }
+        return new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    }
+    const archiveNames={newYear:"元日",valentine:"バレンタイン",santJordi:"本と薔薇の日 · Sant Jordi",tanabata:"七夕",halloween:"ハロウィン",christmas:"クリスマス",nochevieja:"大晦日 · Nochevieja"};
+    function getSendaEventArchive(year,now=new Date()){
+        year=Number(year);const start=getSendaEventArchiveStart(now);
+        if(!Number.isInteger(year)||year<start.getFullYear()||year>now.getFullYear())return [];
+        const first=dayNumber(start),last=dayNumber(now),result=[];
+        for(let m=0;m<12;m++)for(let d=1;d<=new Date(year,m+1,0).getDate();d++){
+            const date=new Date(year,m,d),number=dayNumber(date);
+            if(number<first||number>last)continue;
+            const add=(name,id,label,lines)=>{result.push({id,name,year,month:m+1,day:d,groups:[{label,lines:lines.map(personalize)}],giftKnown:true});};
+            const birthday=window.SendaBirthday?.dialogueForDate?.(date);
+            if(birthday?.text){
+              const who=birthday.playerDiff===0&&birthday.harryDiff===0?"ふたりの誕生日":
+                birthday.playerDiff!==null&&Math.abs(birthday.playerDiff)<=1?"あなたの誕生日":"ハリーの誕生日";
+              const phase=birthday.label==="TOMORROW"?"前日":birthday.label==="AFTERGLOW"?"翌日":"当日";
+              add(who+" · "+phase,"birthday-"+phase,phase,[birthday.text]);
+            }
+            const together=togetherEvent(date);
+            if(together){
+                const name=together.id.startsWith("anniversary-")?"寄り添い"+together.id.split("-")[1]+"周年":"寄り添い"+together.id.split("-")[1]+"日目";
+                add(name,together.id,"当日",together.lines);
+            }
+            const seasonal=seasonalEvent(date);
+            if(seasonal){
+                const [id,event]=seasonal;
+                add(id==="christmas"&&d===24?"クリスマス・イヴ":archiveNames[id]||event.label,id,"当日",event.lines);
+            }
+        }
+        return result.sort((a,b)=>b.month-a.month||b.day-a.day);
+    }
+    window.getSendaEventArchive=getSendaEventArchive;
+    window.getSendaEventArchiveStart=getSendaEventArchiveStart;
     window.addEventListener("senda-settings-changed", () => evaluate());
     setTimeout(() => evaluate(), 1800);
     window.SendaEvents = { events: EVENTS, evaluate, seasonalEvent, togetherEvent };

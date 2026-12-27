@@ -7,6 +7,7 @@ const sendaNavButtons = Array.from(document.querySelectorAll("[data-page-target]
 const sendaBackButtons = Array.from(document.querySelectorAll("[data-go-page]"));
 
 function showSendaPage(pageName, options = {}) {
+    if(pageName==="settings" && typeof window.openSendaSettings==="function"){window.openSendaSettings();return;}
     const targetPage = document.querySelector(
         `.app-page[data-page="${pageName}"]`
     );

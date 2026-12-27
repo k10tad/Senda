@@ -92,7 +92,7 @@
     function status() { $('adventSaveStatus').textContent = storageError; }
     function years() {
         const current = new Date().getFullYear();
-        const values = [...new Set([current, ...Object.keys(state.years).map(Number).filter(y => Number.isInteger(y) && y >= 1900 && y <= current)])].sort((a,b) => b-a);
+        const values = [...new Set([current, year, ...Object.keys(state.years).map(Number).filter(y => Number.isInteger(y) && y >= 1900 && y <= current)])].sort((a,b) => b-a);
         $('adventYear').replaceChildren(...values.map(y => new Option(`${y}年`, String(y))));
         if (!values.includes(year)) year = current;
         $('adventYear').value = year;
@@ -117,14 +117,14 @@
         $('adventStory').hidden = true; $('adventCalendar').hidden = false; dialog.classList.remove('advent-special'); grid();
         $('adventYear').disabled = false;
     }
-    function open({archive = false} = {}) {
+    function open({archive = false, requestedYear = null} = {}) {
         if (dialog.open || busy()) return false;
         card.children[0].textContent = `${registeredName()}へ\n${data.card.original}`;
         state = readState(); refreshSeason();
         returnFocus = document.activeElement;
         const now = new Date(), current = now.getFullYear();
         const past = Object.keys(state.years).map(Number).filter(y => Number.isInteger(y) && y >= 1900 && y < current);
-        year = archive && now.getMonth() !== 11 && past.length ? Math.max(...past) : current;
+        year = Number.isInteger(requestedYear) && requestedYear >= 1900 && requestedYear <= current ? requestedYear : (archive && now.getMonth() !== 11 && past.length ? Math.max(...past) : current);
         years(); back();
         window.SendaAdventAudio?.suspend(); window.SendaVoice?.suspendForAdvent?.();
         oldOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden';
@@ -314,7 +314,7 @@
     }
     async function play() {
         if (!selected?.audio || !dialog.open || document.hidden) return;
-        if (player && !player.paused) {player.pause(); sync(); return;}
+        if (player && !player.paused) {generation++; player.pause(); $('adventAudioStatus').textContent = '一時停止'; sync(); return;}
         manualScene = null; audioFailed = false;
         if (!player) {
             player = new Audio(selected.audio); player.preload = 'metadata';
@@ -383,5 +383,17 @@
         gridDate = date;
     }, 15000);
     setTimeout(invite, 10000);
-    window.SendaAdvent = {open, close, isOpen: () => dialog.open, isUnlocked};
+    // Direct access from Efemérides reuses the original player, subtitles,
+    // photo cues, volume/audio suspension and opening-state logic.
+    function openArchiveDay(y, day) {
+        if (!isUnlocked(y, day)) return false;
+        const start = window.getSendaEventArchiveStart?.();
+        const date = new Date(y, 11, day);
+        if (!start || date < start || !data.days[day-1]?.audio) return false;
+        if (!open({archive:true, requestedYear:y})) return false;
+        showDay(day);
+        play();
+        return true;
+    }
+    window.SendaAdvent = {open, close, isOpen: () => dialog.open, isUnlocked, openArchiveDay};
 })();

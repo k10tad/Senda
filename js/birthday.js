@@ -17,8 +17,7 @@
 
     function dayDistance(month, day, today = new Date()) {
         const base = dateAtNoon(today);
-        const target = new Date(base.getFullYear(), month - 1, day, 12);
-        return Math.round((target - base) / 86400000);
+        return [base.getFullYear()-1,base.getFullYear(),base.getFullYear()+1].map(y=>new Date(y,month-1,day,12)).filter(d=>d.getMonth()===month-1&&d.getDate()===day).map(d=>Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(base.getFullYear(),base.getMonth(),base.getDate()))/86400000)).sort((a,b)=>Math.abs(a)-Math.abs(b))[0]??null;
     }
 
     function harryAge(today = new Date()) {
@@ -42,8 +41,7 @@
         notice.hidden = false;
     }
 
-    function evaluate() {
-        const today = new Date();
+    function dialogueForDate(today = new Date()) {
         const harryDiff = dayDistance(HARRY_BIRTH.month, HARRY_BIRTH.day, today);
         const player = playerBirthday();
         const playerDiff = player ? dayDistance(player.month, player.day, today) : null;
@@ -73,6 +71,12 @@
             label = "AFTERGLOW";
         }
 
+        return { harryDiff, playerDiff, text, label, harryAge: harryAge(today) };
+    }
+
+    function evaluate() {
+        const today=new Date();
+        const {harryDiff,playerDiff,text,label}=dialogueForDate(today);
         document.body.classList.toggle("senda-birthday-today", playerDiff === 0 || harryDiff === 0);
         if (text) {
             show(text, label);
@@ -86,5 +90,5 @@
     window.addEventListener("senda-settings-changed", evaluate);
     evaluate();
 
-    window.SendaBirthday = { HARRY_BIRTH, harryAge, evaluate };
+    window.SendaBirthday = { HARRY_BIRTH, harryAge, evaluate, dialogueForDate };
 })();
