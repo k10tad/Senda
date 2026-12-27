@@ -54,6 +54,7 @@
     }
 
     function render() {
+        if (window.sendaRestoreInProgress) return;
         const startDate = getStartDate();
         const days = calculateDays(startDate);
         if (badgeNumber) badgeNumber.textContent = String(days);

@@ -129,7 +129,7 @@ const weatherReregistrationPrompt = document.getElementById("weatherReregistrati
 const weatherReregistrationLater = document.getElementById("weatherReregistrationLater");
 const weatherReregistrationOpenSettings = document.getElementById("weatherReregistrationOpenSettings");
 
-function saveSendaSettings() { localStorage.setItem(SENDA_SETTINGS_KEY, JSON.stringify(sendaSettings)); }
+function saveSendaSettings() { if (!window.sendaRestoreInProgress) localStorage.setItem(SENDA_SETTINGS_KEY, JSON.stringify(sendaSettings)); }
 
 function getSendaWeatherLocation() {
     return normalizeStoredWeatherLocation(sendaSettings.weatherLocation) || { ...sendaDefaultSettings.weatherLocation };
@@ -294,6 +294,7 @@ async function commitSettings() {
             if (saveSettingsButton) saveSettingsButton.disabled = false;
         }
     }
+    if (window.sendaRestoreInProgress) return;
     sendaSettings = nextSettings;
     window.sendaSettings = sendaSettings;
     lastSavedUserName = sendaSettings.userName;
@@ -325,6 +326,7 @@ function closeWeatherReregistrationPrompt() {
 }
 
 function showWeatherReregistrationPromptOnce() {
+        if (window.sendaRestoreInProgress) return;
     if (!hadStoredSendaSettings || sendaOnboardingPending || !weatherReregistrationPrompt) return;
     if (localStorage.getItem(SENDA_WEATHER_REREGISTRATION_KEY) === "true") return;
     if (document.body.classList.contains("splash-active") || document.body.classList.contains("onboarding-open")) {

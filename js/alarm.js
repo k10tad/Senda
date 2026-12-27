@@ -54,7 +54,7 @@ function isSavedAlarmEnabled() {
 
 function getSnoozeUntil() {
     const value = Number(localStorage.getItem(SENDA_ALARM_KEYS.snoozeUntil));
-    return Number.isFinite(value) && value > Date.now() ? value : null;
+    return Number.isFinite(value) && value > 0 ? value : null;
 }
 
 function getNextAlarmDate(timeText) {
@@ -192,10 +192,10 @@ function shouldTriggerAlarm() {
     if (!isSavedAlarmEnabled() || alarmIsRinging) return false;
 
     const sleepStartedAt = Number(localStorage.getItem("sendaSleepStartedAt"));
-    if (!sleepStartedAt || Date.now() - sleepStartedAt < 60000) return false;
-
+    if (!sleepStartedAt) return false;
     const snooze = getSnoozeUntil();
     if (snooze) return Date.now() >= snooze;
+    if (Date.now() - sleepStartedAt < 60000) return false;
 
     const now = new Date();
     const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
@@ -206,6 +206,7 @@ function shouldTriggerAlarm() {
 }
 
 function checkAlarm() {
+        if (window.sendaRestoreInProgress) return;
     if (shouldTriggerAlarm()) triggerAlarm();
     updateAlarmPreview();
 }

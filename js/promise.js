@@ -48,6 +48,7 @@
     }
 
     function saveState() {
+        if (window.sendaRestoreInProgress) return;
         const keys = Object.keys(state.days).sort();
         keys.slice(0, Math.max(0, keys.length - MAX_DAYS)).forEach(key => {
             delete state.days[key];
@@ -122,6 +123,7 @@
     }
 
     function openOffer(now = new Date()) {
+        if (window.sendaRestoreInProgress) return false;
         if (window.SendaAdvent?.isOpen?.()) { clearTimeout(offerTimer); offerTimer=setTimeout(() => openOffer(), 15000); return false; }
         const existing = todayRecord(false, now);
         if (existing && existing.status !== "new") return false;
@@ -271,6 +273,7 @@
     }
 
     function checkReturnPromise() {
+        if (window.sendaRestoreInProgress) return false;
         if (window.SendaAdvent?.isOpen?.()) { clearTimeout(returnTimer); returnTimer=setTimeout(checkReturnPromise,15000); return false; }
         const record = todayRecord();
         if (!record || record.type !== "return" || record.status !== "promised") return false;

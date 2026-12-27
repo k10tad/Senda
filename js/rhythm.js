@@ -128,6 +128,7 @@
     }
 
     function markBedtimeShown(now = new Date()) {
+        if (window.sendaRestoreInProgress) return;
         localStorage.setItem(KEYS.bedtimeShownDate, dateKey(now));
     }
 

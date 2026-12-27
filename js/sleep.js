@@ -123,7 +123,7 @@ function openBedtimeConversation() {
             if (home) home.textContent = line.subtitle;
         }
     } else {
-        const line = pickSleepDialogue("bedtimeIntro") || "眠る前に、少し話すか。";
+        const line = pickSleepDialogue("bedtimeIntro") || "寝る前に、ちょっと喋ろか。";
         setSleepMessages(line, true);
     }
 }
@@ -211,7 +211,7 @@ function getSleepComment(recordText) {
     if (totalMinutes < 240) return `今日あんま寝てへんやん。無理したらあかんよ、${name}。`;
     if (totalMinutes < 360) return "ちゃんと寝たん？まあ起きたんなら水飲もか。";
     if (totalMinutes < 480) return "今日は上出来やな、よう寝た。おいで、おはようのハグさせてや。";
-    return "よく眠れたな。今日は少し身体が軽いはずだ。";
+    return "よう寝たな。今日はちょっとは身体軽なっとるやろ。";
 }
 
 function stopSleepRecord() {
@@ -230,6 +230,7 @@ function stopSleepRecord() {
     localStorage.setItem(SENDA_SLEEP_KEYS.lastDate, new Date().toLocaleDateString());
     localStorage.removeItem(SENDA_SLEEP_KEYS.start);
     localStorage.removeItem(SENDA_SLEEP_KEYS.startedAt);
+    localStorage.removeItem("sendaAlarmSnoozeUntil");
 
     sleepStartTime = null;
     clearSleepTimers();
@@ -262,6 +263,7 @@ function stopSleepRecord() {
 function resetSleepRecord() {
     localStorage.removeItem(SENDA_SLEEP_KEYS.start);
     localStorage.removeItem(SENDA_SLEEP_KEYS.startedAt);
+    localStorage.removeItem("sendaAlarmSnoozeUntil");
     localStorage.removeItem(SENDA_SLEEP_KEYS.lastDuration);
     localStorage.removeItem(SENDA_SLEEP_KEYS.lastDate);
 
@@ -280,7 +282,7 @@ function resetSleepRecord() {
     if (sleepTimer) sleepTimer.textContent = "00:00:00";
     if (sleepStatus) sleepStatus.textContent = "まだ記録していません";
     if (sleepLastRecord) sleepLastRecord.textContent = "前回の睡眠：--";
-    setSleepMessages("睡眠記録をリセットした。");
+    setSleepMessages("睡眠の記録、消しといたで。");
 }
 
 function loadSleepRecord() {

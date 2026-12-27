@@ -95,6 +95,7 @@
     }
 
     function save(name, until) {
+        if (window.sendaRestoreInProgress) return;
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ name, until }));
     }
 
@@ -224,6 +225,7 @@
     }
 
     function restoreForIdle() {
+        if (window.sendaRestoreInProgress) return;
         sessionOverride = false;
         const saved = readSaved();
 

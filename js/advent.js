@@ -13,6 +13,7 @@
     const scenes = allScenes.filter(scene => scene.id !== 'keepsake');
     const activeSeason = (now = new Date()) => now.getMonth() === 11 && now.getDate() <= 24;
     function refreshSeason(now = new Date()) {
+        if (window.sendaRestoreInProgress) return;
         const icon = $('openAdventIcon'), invitation = $('adventInvitation');
         if (icon) icon.hidden = !activeSeason(now);
         if (invitation && !activeSeason(now)) invitation.hidden = true;
@@ -33,6 +34,7 @@
         } catch (_) { storageError = '保存記録を読み込めません。既存記録を上書きせず、字幕を表示します。'; return {years: {}, prompted: ''}; }
     }
     function save() {
+        if (window.sendaRestoreInProgress) return false;
         if (storageError.startsWith('保存記録を読み込めません')) return false;
         try { localStorage.setItem(KEY, JSON.stringify(state)); storageError = ''; return true; }
         catch (_) { storageError = '開封状態を保存できません。この画面では読めますが、再読み込みすると失われる可能性があります。'; return false; }
@@ -366,6 +368,7 @@
     window.addEventListener('pagehide', () => {if(dialog.open) close({resume:false});});
     // Inline invitation only: no unsolicited modal, no focus movement.
     function invite() {
+        if (window.sendaRestoreInProgress) return;
         refreshSeason();
         if (!$('adventInvitation')) return;
         const now = new Date(), date = `${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}`;

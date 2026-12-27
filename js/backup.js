@@ -120,28 +120,56 @@
 
     function parseZip(bytes) {
         const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-        const files = new Map();
+        const files = new Map(), local = new Map();
         let offset = 0;
-
+        const invalid = () => new Error("バックアップファイルが壊れています。");
         while (offset + 4 <= bytes.length && readU32(view, offset) === 0x04034b50) {
-            const method = readU16(view, offset + 8);
-            const compressedSize = readU32(view, offset + 18);
-            const nameLength = readU16(view, offset + 26);
-            const extraLength = readU16(view, offset + 28);
-            if (method !== 0) throw new Error("このバックアップの圧縮方式には対応していません。");
-
-            const nameStart = offset + 30;
-            const dataStart = nameStart + nameLength + extraLength;
-            const dataEnd = dataStart + compressedSize;
-            if (dataEnd > bytes.length) throw new Error("バックアップファイルが壊れています。");
-
+            if (offset + 30 > bytes.length) throw invalid();
+            const flags = readU16(view, offset + 6), method = readU16(view, offset + 8);
+            const crc = readU32(view, offset + 14), compressed = readU32(view, offset + 18), size = readU32(view, offset + 22);
+            const nameLength = readU16(view, offset + 26), extraLength = readU16(view, offset + 28);
+            if (method !== 0 || (flags & ~0x0800) !== 0 || compressed !== size) throw new Error("このバックアップの圧縮方式には対応していません。");
+            const nameStart = offset + 30, dataStart = nameStart + nameLength + extraLength, end = dataStart + size;
+            if (!nameLength || end > bytes.length) throw invalid();
             const name = textDecoder.decode(bytes.slice(nameStart, nameStart + nameLength));
-            files.set(name, bytes.slice(dataStart, dataEnd));
-            offset = dataEnd;
+            const data = bytes.slice(dataStart, end);
+            if (files.has(name) || crc32(data) !== crc) throw invalid();
+            files.set(name, data); local.set(name, {offset, crc, size});
+            offset = end;
         }
-
-        if (!files.size) throw new Error("Sendaのバックアップとして読み込めませんでした。");
+        const centralStart = offset, seen = new Set();
+        while (offset + 4 <= bytes.length && readU32(view, offset) === 0x02014b50) {
+            if (offset + 46 > bytes.length) throw invalid();
+            const flags=readU16(view,offset+8), method=readU16(view,offset+10), crc=readU32(view,offset+16);
+            const compressed=readU32(view,offset+20), size=readU32(view,offset+24);
+            const nameLength=readU16(view,offset+28), extraLength=readU16(view,offset+30), commentLength=readU16(view,offset+32);
+            const disk=readU16(view,offset+34), localOffset=readU32(view,offset+42);
+            const end=offset+46+nameLength+extraLength+commentLength;
+            if (!nameLength || end>bytes.length || disk!==0 || method!==0 || (flags & ~0x0800)!==0 || compressed!==size) throw invalid();
+            const name=textDecoder.decode(bytes.slice(offset+46,offset+46+nameLength)), record=local.get(name);
+            if (!record || seen.has(name) || record.offset!==localOffset || record.crc!==crc || record.size!==size) throw invalid();
+            seen.add(name); offset=end;
+        }
+        if (!files.size || offset+22>bytes.length || readU32(view,offset)!==0x06054b50 ||
+            readU16(view,offset+4)!==0 || readU16(view,offset+6)!==0 ||
+            readU16(view,offset+8)!==files.size || readU16(view,offset+10)!==files.size ||
+            readU32(view,offset+12)!==offset-centralStart || readU32(view,offset+16)!==centralStart ||
+            seen.size!==files.size || offset+22+readU16(view,offset+20)!==bytes.length) throw invalid();
         return files;
+    }
+
+    function replaceSendaLocalStorage(values) {
+        Object.keys(collectSendaLocalStorage()).forEach(key => localStorage.removeItem(key));
+        Object.entries(values).forEach(([key, value]) => {
+            if (key.toLowerCase().startsWith("senda")) localStorage.setItem(key, value);
+        });
+    }
+
+    function validDateKey(value) {
+        if (!value) return true; // Older records can derive their date from createdAt.
+        if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+        const date = new Date(value + "T00:00:00Z");
+        return !Number.isNaN(date.getTime()) && date.toISOString().slice(0,10)===value;
     }
 
     function safeFileName(name) {
@@ -226,13 +254,16 @@
     }
 
     async function restoreBackup(file) {
-        if (!file) return;
+        if (!file || window.sendaRestoreInProgress) return;
         if (!confirm("現在のSendaデータをバックアップ内容で置き換えます。続けますか？")) {
             restoreInput.value = "";
             return;
         }
 
+        window.sendaRestoreInProgress = true;
+        let committed = false;
         restoreButton.disabled = true;
+        if (backupButton) backupButton.disabled = true;
         setStatus("バックアップを確認中…");
 
         try {
@@ -244,14 +275,25 @@
             if (!manifestBytes || !localBytes || !indexBytes) throw new Error("必要なファイルがありません。");
 
             const manifest = JSON.parse(textDecoder.decode(manifestBytes));
-            if (manifest.format !== "senda-backup") throw new Error("Sendaのバックアップではありません。");
+            if (manifest?.format !== "senda-backup" || ![1,2].includes(manifest.version)) throw new Error("対応しているSendaのバックアップではありません。");
 
             const localValues = JSON.parse(textDecoder.decode(localBytes));
             const huellaIndex = JSON.parse(textDecoder.decode(indexBytes));
-            const restoredEntries = [];
+            if (!localValues || typeof localValues !== "object" || Array.isArray(localValues) ||
+                Object.values(localValues).some(value => typeof value !== "string") || !Array.isArray(huellaIndex))
+                throw new Error("バックアップの記録形式が正しくありません。");
+            if (manifest.huellaEntryCount != null && manifest.huellaEntryCount !== huellaIndex.length)
+                throw new Error("Huellaの記録件数が一致しません。");
+            const restoredEntries = [], ids = new Set(), imagePaths = new Set();
             let photoCount = 0;
 
             for (const entry of huellaIndex) {
+                if (!entry || typeof entry.id !== "string" || !entry.id.trim() || ids.has(entry.id) || !validDateKey(entry.dateKey) ||
+                    (entry.entryType != null && !["memory","diary","plan"].includes(entry.entryType)) ||
+                    ["title","note","body","time","originalName","mimeType","fileName"].some(k => entry[k] != null && typeof entry[k] !== "string") ||
+                    (entry.entryType === "memory" && !entry.fileName) || (entry.entryType && entry.entryType !== "memory" && entry.fileName))
+                    throw new Error("Huellaの記録に不正な項目があります。");
+                ids.add(entry.id);
                 const restored = {
                     id: entry.id,
                     entryType: entry.entryType || (entry.fileName ? "memory" : "diary"),
@@ -269,7 +311,9 @@
 
                 if (entry.fileName) {
                     const imageBytes = files.get(entry.fileName);
-                    if (!imageBytes) throw new Error(`Huella画像が見つかりません: ${entry.fileName}`);
+                    if (!/^huella\/images\/[^/]+$/.test(entry.fileName) || imagePaths.has(entry.fileName) || !imageBytes?.length)
+                        throw new Error(`Huella画像が正しくありません: ${entry.fileName}`);
+                    imagePaths.add(entry.fileName);
                     restored.imageBlob = new Blob([imageBytes], { type: entry.mimeType || "application/octet-stream" });
                     restored.fileName = entry.originalName || entry.fileName.split("/").pop();
                     photoCount += 1;
@@ -277,25 +321,37 @@
                 restoredEntries.push(restored);
             }
 
-            Object.keys(localStorage)
-                .filter(key => key.toLowerCase().startsWith("senda"))
-                .forEach(key => localStorage.removeItem(key));
-            Object.entries(localValues).forEach(([key, value]) => {
-                if (key.toLowerCase().startsWith("senda")) localStorage.setItem(key, value);
+            if (manifest.huellaPhotoCount != null && manifest.huellaPhotoCount !== photoCount)
+                throw new Error("Huellaの写真件数が一致しません。");
+            const previousValues = collectSendaLocalStorage();
+            await window.SendaHuella.importEntries(restoredEntries, {
+                replace: true,
+                beforeCommit: () => replaceSendaLocalStorage(localValues),
+                onRollback: () => replaceSendaLocalStorage(previousValues)
             });
-
-            await window.SendaHuella.importEntries(restoredEntries, { replace: true });
+            committed = true;
             setStatus(`復元完了。Huella ${restoredEntries.length}件（写真${photoCount}枚）を戻しました。再読み込みします。`, "success");
-            setTimeout(() => window.location.reload(), 900);
+            window.location.reload();
         } catch (error) {
             console.error(error);
             setStatus(`復元できませんでした。${error.message || "ファイルを確認してください。"}`, "error");
         } finally {
-            restoreButton.disabled = false;
-            restoreInput.value = "";
+            if (!committed) {
+                window.sendaRestoreInProgress = false;
+                restoreButton.disabled = false;
+                if (backupButton) backupButton.disabled = false;
+                restoreInput.value = "";
+            }
         }
     }
 
+    // Prevent other controls from modifying the data while restoration is in flight.
+    for (const eventName of ["click", "keydown", "submit", "input", "change"]) {
+        document.addEventListener(eventName, event => {
+            if (!window.sendaRestoreInProgress) return;
+            event.preventDefault(); event.stopImmediatePropagation();
+        }, true);
+    }
     backupButton?.addEventListener("click", exportBackup);
     restoreButton?.addEventListener("click", () => restoreInput?.click());
     restoreInput?.addEventListener("change", event => restoreBackup(event.target.files?.[0]));

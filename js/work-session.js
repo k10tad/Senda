@@ -14,6 +14,7 @@ let sessionState = localStorage.getItem(SENDA_SESSION_KEYS.state) || "idle";
 let workSeconds = Number(localStorage.getItem(SENDA_SESSION_KEYS.workSeconds)) || 0;
 let breakSeconds = Number(localStorage.getItem(SENDA_SESSION_KEYS.breakSeconds)) || 0;
 let sessionLastTick = Number(localStorage.getItem(SENDA_SESSION_KEYS.lastTick)) || Date.now();
+let sessionDate = localStorage.getItem(SENDA_SESSION_KEYS.date) || getTodayKey(new Date(sessionLastTick));
 
 // message.jsとの互換用。作業中・休憩中はnull以外になる。
 let timerId = null;
@@ -52,33 +53,24 @@ function setSessionCompanionImage(state) {
     }
 }
 
-function getTodayKey() {
-    const now = new Date();
+function getTodayKey(now = new Date()) {
     const year = now.getFullYear();
     const month = String(now.getMonth() + 1).padStart(2, "0");
     const day = String(now.getDate()).padStart(2, "0");
     return `${year}-${month}-${day}`;
 }
 
-function checkNewDay() {
-    const today = getTodayKey();
-    const savedDate = localStorage.getItem(SENDA_SESSION_KEYS.date);
-
-    if (savedDate === today) return;
-
-    if (savedDate) {
-        window.SendaWeekly?.recordWork?.(savedDate, workSeconds, breakSeconds);
-    }
-    localStorage.setItem("senda_yesterdayFocusSeconds", String(workSeconds));
-
+function checkNewDay(date = new Date()) {
+        if (window.sendaRestoreInProgress) return;
+    const nextDate = getTodayKey(date);
+    if (sessionDate === nextDate) return;
+    if (sessionDate) window.SendaWeekly?.recordWork?.(sessionDate, workSeconds, breakSeconds);
+    const yesterday = new Date(date); yesterday.setDate(yesterday.getDate() - 1);
+    localStorage.setItem("senda_yesterdayFocusSeconds", String(getTodayKey(yesterday) === sessionDate ? workSeconds : 0));
     workSeconds = 0;
     breakSeconds = 0;
     todayFocusSeconds = 0;
-    sessionState = "idle";
-    sessionLastTick = Date.now();
-
-    localStorage.setItem(SENDA_SESSION_KEYS.date, today);
-    saveSessionState();
+    sessionDate = nextDate;
 }
 
 function formatSessionTime(totalSeconds) {
@@ -95,7 +87,8 @@ function formatSessionTime(totalSeconds) {
 }
 
 function saveSessionState() {
-    localStorage.setItem(SENDA_SESSION_KEYS.date, getTodayKey());
+        if (window.sendaRestoreInProgress) return;
+    localStorage.setItem(SENDA_SESSION_KEYS.date, sessionDate);
     localStorage.setItem(SENDA_SESSION_KEYS.workSeconds, String(workSeconds));
     localStorage.setItem(SENDA_SESSION_KEYS.breakSeconds, String(breakSeconds));
     localStorage.setItem(SENDA_SESSION_KEYS.state, sessionState);
@@ -103,7 +96,7 @@ function saveSessionState() {
 
     // 既存の独り言・起動メッセージとの互換用。
     localStorage.setItem("senda_todayFocusSeconds", String(workSeconds));
-    window.SendaWeekly?.recordWork?.(getTodayKey(), workSeconds, breakSeconds);
+    window.SendaWeekly?.recordWork?.(sessionDate, workSeconds, breakSeconds);
 }
 
 function updateSessionDisplay() {
@@ -136,24 +129,34 @@ function updateSessionDisplay() {
 }
 
 function applyElapsedTime() {
-    if (sessionState === "idle") {
-        sessionLastTick = Date.now();
+        if (window.sendaRestoreInProgress) return;
+    const now = Date.now();
+    if (sessionState === "idle" || now < sessionLastTick) {
+        checkNewDay(new Date(now));
+        sessionLastTick = now;
         return;
     }
-
-    const now = Date.now();
-    const elapsed = Math.max(0, Math.floor((now - sessionLastTick) / 1000));
-
-    if (elapsed <= 0) return;
-
-    if (sessionState === "work") {
-        workSeconds += elapsed;
+    // Split elapsed time at each local midnight, including time spent with the app suspended.
+    let cursor = sessionLastTick;
+    while (cursor < now) {
+        const day = new Date(cursor);
+        checkNewDay(day);
+        const midnight = new Date(day);
+        midnight.setHours(24, 0, 0, 0);
+        const end = Math.min(now, midnight.getTime());
+        const elapsed = Math.max(0, Math.floor((end - cursor) / 1000));
+        if (sessionState === "work") workSeconds += elapsed;
+        else if (sessionState === "break") breakSeconds += elapsed;
         todayFocusSeconds = workSeconds;
-    } else if (sessionState === "break") {
-        breakSeconds += elapsed;
+        // Discard only the sub-second remainder at midnight, not on ordinary ticks.
+        if (end === midnight.getTime()) cursor = end;
+        else { cursor += elapsed * 1000; break; }
     }
-
-    sessionLastTick += elapsed * 1000;
+    sessionLastTick = cursor;
+    if (getTodayKey(new Date(now)) !== sessionDate) {
+        checkNewDay(new Date(now));
+        sessionLastTick = now;
+    }
 }
 
 function stopSessionInterval() {
@@ -269,7 +272,6 @@ function endWorkSession() {
 }
 
 function restoreWorkSession() {
-    checkNewDay();
     applyElapsedTime();
     saveSessionState();
     updateSessionDisplay();
@@ -304,7 +306,6 @@ window.addEventListener("beforeunload", function () {
 
 document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible") {
-        checkNewDay();
         applyElapsedTime();
         saveSessionState();
         updateSessionDisplay();
@@ -314,3 +315,6 @@ document.addEventListener("visibilitychange", function () {
     }
 });
  
+
+// Keep idle-day totals current without starting a work session.
+setInterval(() => { if (sessionState === "idle" && sessionDate !== getTodayKey()) { applyElapsedTime(); saveSessionState(); updateSessionDisplay(); } }, 1000);

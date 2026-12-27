@@ -7,6 +7,7 @@ const addTaskButton = document.getElementById("addTask");
 const taskList = document.getElementById("taskList");
 
 function addTask() {
+    if (!taskInput || !taskList) return;
     const text = taskInput.value.trim();
 
     if (text === "") return;
@@ -40,9 +41,9 @@ function addTask() {
     taskInput.value = "";
 }
 
-addTaskButton.addEventListener("click", addTask);
+addTaskButton?.addEventListener("click", addTask);
 
-taskInput.addEventListener("keydown", function (event) {
+taskInput?.addEventListener("keydown", function (event) {
     if (event.key === "Enter") {
         addTask();
     }

@@ -16,15 +16,11 @@ window.CompanionEngine = {
     },
 
     getWeatherPeriod(weatherCode) {
-        if (typeof weatherCode === "number" && weatherCode >= 80) {
-            return "rain";
-        }
-
-        if (typeof weatherCode === "number" && weatherCode >= 1) {
-            return "cloud";
-        }
-
-        return "clear";
+        if (!Number.isFinite(weatherCode)) return null;
+        if ((weatherCode >= 51 && weatherCode <= 67) || (weatherCode >= 80 && weatherCode <= 82) || (weatherCode >= 95 && weatherCode <= 99)) return "rain";
+        if (weatherCode === 0) return "clear";
+        if (weatherCode >= 71 && weatherCode <= 77 || weatherCode === 85 || weatherCode === 86) return "snow";
+        return "cloud";
     },
 
     pick(list) {
@@ -46,8 +42,7 @@ window.CompanionEngine = {
         const weatherLine = this.pick(dialogues.weather?.[weatherKey]);
         const closingLine = this.pick(dialogues.closing);
 
-        return [timeLine, weatherLine, closingLine]
-            .filter(Boolean)
-            .join("\n");
+        const text = [timeLine, weatherLine, closingLine].filter(Boolean).join("\n");
+        return typeof window.personalizeSendaText === "function" ? window.personalizeSendaText(text) : text.replaceAll("{name}", window.getSendaUserName?.() || "きみ");
     }
 };

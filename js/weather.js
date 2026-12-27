@@ -9,6 +9,8 @@ const SENDA_WEATHER_CACHE_MS = 30 * 60 * 1000;
 let sendaWeatherRetryTimer = null;
 let sendaWeatherRequest = null;
 let sendaWeatherRequestLocation=null;
+let sendaWeatherRetrying = false;
+let sendaLastDisplayedWeatherLocation = null;
 const SENDA_WEATHER_SCHEMA=2;
 
 function normalizeSendaRegionQuery(region) {
@@ -67,15 +69,20 @@ function getSendaWeatherLocationKey(location) {
     return `${Number(location.latitude).toFixed(4)},${Number(location.longitude).toFixed(4)}`;
 }
 
-function readSendaWeatherCache(location) {
+function readSendaWeatherCacheRecord(location) {
     try {
         const cached = JSON.parse(localStorage.getItem(SENDA_WEATHER_CACHE_KEY));
-        const matchesLocation = !cached?.locationKey || cached.locationKey === getSendaWeatherLocationKey(location);
-        if (cached?.schema === SENDA_WEATHER_SCHEMA && cached?.current && matchesLocation && Date.now() - Number(cached.savedAt || 0) < SENDA_WEATHER_CACHE_MS) {
-            return cached.current;
+        const matchesLocation = cached?.locationKey === getSendaWeatherLocationKey(location);
+        const age = Date.now() - Number(cached?.savedAt || 0);
+        if (cached?.schema === SENDA_WEATHER_SCHEMA && cached?.current && matchesLocation && age >= 0 && age < SENDA_WEATHER_CACHE_MS) {
+            return cached;
         }
     } catch (_) {}
     return null;
+}
+
+function readSendaWeatherCache(location) {
+    return readSendaWeatherCacheRecord(location)?.current || null;
 }
 
 function clearSendaWeatherCache() {
@@ -92,7 +99,7 @@ function getPressurePresentation(pressureValue) {
     };
     return {
         level: "気圧：安定",
-        comment: isNight ? "今日は気圧安定してるで。焦らず進めてこか。" : "いいペースで進めよう。"
+        comment: isNight ? "今日は気圧安定してるで。焦らず進めてこか。" : "ええ調子でいこか。"
     };
 }
 
@@ -103,7 +110,7 @@ function getWeatherIcon(code) {
     if (code >= 1 && code <= 3) return isNight ? "☾" : "⛅";
     if (code >= 45 && code <= 48) return "🌫";
     if (code >= 51 && code <= 67) return "🌦";
-    if (code >= 71 && code <= 77) return "❄";
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "❄";
     if (code >= 80 && code <= 99) return "🌧";
     return "☁";
 }
@@ -111,8 +118,8 @@ function getWeatherIcon(code) {
 function applyWeatherAtmosphere(code) {
     document.body.classList.remove("weather-rain", "weather-fog", "weather-snow");
     if (code >= 45 && code <= 48) document.body.classList.add("weather-fog");
+    else if ((code >= 71 && code <= 77) || code === 85 || code === 86) document.body.classList.add("weather-snow");
     else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 99)) document.body.classList.add("weather-rain");
-    else if (code >= 71 && code <= 77) document.body.classList.add("weather-snow");
 }
 
 // Ryadom display fields: weather, feels-like, three-hour pressure change,
@@ -211,22 +218,27 @@ function showWeatherUnavailable() {
     if (pressureLevel) pressureLevel.textContent = "気圧：再取得中";
     if (weatherComment) {weatherComment.textContent = "通信を確かめてる。ちょい待ってな。";weatherComment.hidden=false;}
     renderSendaWeatherDetails(null);
+    currentWeatherCode = null;
+    currentPressure = null;
     document.body.classList.remove("weather-rain", "weather-fog", "weather-snow");
 }
 
 async function loadWeather(force = false) {
+        if (window.sendaRestoreInProgress) return;
     const location = typeof getSendaWeatherLocation === "function"
         ? getSendaWeatherLocation()
         : { latitude: 34.6937, longitude: 135.5023, timezone: "Asia/Tokyo" };
 
     const locationKey=getSendaWeatherLocationKey(location);
+    if (sendaLastDisplayedWeatherLocation !== null && sendaLastDisplayedWeatherLocation !== locationKey) showWeatherUnavailable();
+    sendaLastDisplayedWeatherLocation = locationKey;
     updateSendaWeatherLocation(location);
     if(sendaWeatherRequest) {
         if(sendaWeatherRequestLocation===locationKey) return sendaWeatherRequest;
         await sendaWeatherRequest;
         return loadWeather(true);
     }
-    if (!force) {
+    if (!force && !sendaWeatherRetrying) {
         const cachedCurrent = readSendaWeatherCache(location);
         if (cachedCurrent) {
             renderWeather(cachedCurrent);
@@ -267,25 +279,33 @@ async function loadWeather(force = false) {
 
             const airData=airResponse?.ok?await airResponse.json().catch(()=>null):null;
             const current={...data.current,pressure_delta:sendaPressureTrend(data.hourly,data.current),pm2_5:sendaWeatherNumber(airData?.current?.pm2_5),us_aqi:sendaWeatherNumber(airData?.current?.us_aqi)};
-            if(getSendaWeatherLocationKey(getSendaWeatherLocation())!==locationKey)return;
+            if(window.sendaRestoreInProgress || getSendaWeatherLocationKey(getSendaWeatherLocation())!==locationKey)return;
             renderWeather(current);
+            sendaWeatherRetrying = false;
             localStorage.setItem(SENDA_WEATHER_CACHE_KEY, JSON.stringify({
                 schema:SENDA_WEATHER_SCHEMA, savedAt: Date.now(),
                 locationKey, current
             }));
             clearTimeout(sendaWeatherRetryTimer);
         } catch (error) {
-            if(getSendaWeatherLocationKey(getSendaWeatherLocation())!==locationKey)return;
+            if(window.sendaRestoreInProgress || getSendaWeatherLocationKey(getSendaWeatherLocation())!==locationKey)return;
+            sendaWeatherRetrying = true;
             let restored = false;
             try {
-                const cached = JSON.parse(localStorage.getItem(SENDA_WEATHER_CACHE_KEY));
-                const matchesLocation = !cached?.locationKey
-                    || cached.locationKey === getSendaWeatherLocationKey(location);
-                restored = Boolean(cached?.current) && matchesLocation && renderWeather(cached.current);
+                const cached = readSendaWeatherCacheRecord(location);
+                restored = Boolean(cached) && renderWeather(cached.current);
+                if (restored) {
+                    const comment = document.getElementById("weather-comment");
+                    if (comment) {
+                        const stamp = new Date(cached.savedAt).toLocaleString("ja-JP", {month:"numeric",day:"numeric",hour:"2-digit", minute:"2-digit"});
+                        comment.textContent = `前回 ${stamp} の天気・通信を確かめてるで。`;
+                        comment.hidden = false;
+                    }
+                }
             } catch (_) {}
             if (!restored) showWeatherUnavailable();
             clearTimeout(sendaWeatherRetryTimer);
-            sendaWeatherRetryTimer = setTimeout(loadWeather, 20000);
+            sendaWeatherRetryTimer = setTimeout(() => loadWeather(true), 20000);
             console.error("Senda weather error:", error);
         } finally {
             clearTimeout(timeout);

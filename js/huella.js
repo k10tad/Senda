@@ -114,6 +114,7 @@
 
     async function withStore(mode, action) {
         const db = await openDatabase();
+        if (mode === "readwrite" && window.sendaRestoreInProgress) throw new Error("復元処理中です。");
         return new Promise((resolve, reject) => {
             const tx = db.transaction(STORE_NAME, mode);
             const store = tx.objectStore(STORE_NAME);
@@ -435,9 +436,38 @@
     }
 
     async function importEntries(entries, options = {}) {
-        if (options.replace !== false) await clearEntries();
-        for (const entry of entries || []) if (entry?.id) await putEntry(entry);
-        await renderAlbum();
+        const db = await openDatabase();
+        await new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_NAME, "readwrite");
+            const store = tx.objectStore(STORE_NAME);
+            let failure, hookStarted = false;
+            function abort(error) {
+                failure = error;
+                try { tx.abort(); } catch (_) {}
+            }
+            tx.oncomplete = () => resolve();
+            tx.onabort = () => {
+                let error = failure || tx.error || new Error("Huellaの復元処理が中断されました。");
+                if (hookStarted && typeof options.onRollback === "function") {
+                    try { options.onRollback(); }
+                    catch (rollbackError) { error = new Error("Huellaの復元は中止しましたが、設定の復旧に失敗しました: " + rollbackError.message); }
+                }
+                reject(error);
+            };
+            try {
+                if (options.replace !== false) store.clear();
+                for (const entry of entries || []) if (entry?.id) store.put(normalizeEntry(entry));
+                if (typeof options.beforeCommit === "function") {
+                    // This request completes after all writes while the transaction is still active.
+                    store.count().onsuccess = () => {
+                        hookStarted = true;
+                        try { options.beforeCommit(); } catch (error) { abort(error); }
+                    };
+                }
+            } catch (error) { abort(error); }
+        });
+        // A display failure must not falsely report a committed restore as failed.
+        try { await renderAlbum(); } catch (error) { console.error(error); }
     }
 
     async function addSystemDiary(entry = {}) {

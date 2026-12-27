@@ -86,6 +86,7 @@
     }
 
     function saveLedger(ledger) {
+        if (window.sendaRestoreInProgress) return;
         trimLedger(ledger);
         localStorage.setItem(LEDGER_KEY, JSON.stringify(ledger));
     }
@@ -273,6 +274,7 @@
     }
 
     function markShown(summary, comments) {
+        if (window.sendaRestoreInProgress) return;
         const shown = shownWeeks();
         if (shown.weeks[summary.range.key]) return;
         shown.weeks[summary.range.key] = new Date().toISOString();
@@ -307,6 +309,7 @@
     }
 
     function openReport(options = {}) {
+        if (window.sendaRestoreInProgress) return false;
         if (window.SendaAdvent?.isOpen?.()) { clearTimeout(retryTimer); retryTimer=setTimeout(() => openReport(options), RETRY_DELAY_MS); return false; }
         const now = options.now instanceof Date ? options.now : new Date();
         const summary = summarize(now);

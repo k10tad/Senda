@@ -82,6 +82,7 @@
     }
 
     function saveHistory(history) {
+        if (window.sendaRestoreInProgress) return;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
     }
 
@@ -200,6 +201,7 @@
     }
 
     function openGift(year = new Date().getFullYear(), create = true) {
+        if (window.sendaRestoreInProgress) return;
         if (window.SendaAdvent?.isOpen?.()) { setTimeout(() => openGift(year, create), 15000); return; }
         let record = loadHistory().find(item => item.year === Number(year));
         if (!record && create) record = getGift(year, true);

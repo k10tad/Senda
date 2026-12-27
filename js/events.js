@@ -168,6 +168,7 @@
     }
 
     function evaluate(now = new Date()) {
+        if (window.sendaRestoreInProgress) return null;
         if (birthdayIsToday()) return null;
         const together = togetherEvent(now);
         if (together) return showEvent(together);
