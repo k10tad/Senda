@@ -47,12 +47,20 @@
                 "怖いもんが来たら俺の後ろおり。……俺より怖かったら、一緒に逃げよか。"
             ]
         },
-        christmas: {
-            label: "24–25 DEC · CHRISTMAS",
+        christmasEve: {
+            label: "24 DEC · NOCHEBUENA",
             lines: [
-                "メリークリスマス、{name}。派手なんはいらん。今夜、お前がここにおればええ。",
-                "贈り物は後や。先にこっち来ぃ。寒いやろ。",
-                "クリスマスくらい格好ええこと言お思たけど……顔見たら忘れた。好きやで、{name}。"
+                "イヴやな、{name}。外はどこも浮かれとるけど、俺は家でお前と飲むんで充分や。何飲む？",
+                "サンタ待つ歳でもないやろ。ほら、今夜くらい俺に付き合うてや。明日のことは明日考えよ。",
+                "そんなそわそわせんでも、夜は逃げへんて。……お前が待っとるんは俺か、それともプレゼントのほう？"
+            ]
+        },
+        christmas: {
+            label: "25 DEC · CHRISTMAS",
+            lines: [
+                "メリークリスマス、{name}。昨日はよう笑うたな。今日は寝坊してもええで。俺も起きる気あらへんし。",
+                "朝からご馳走の残り物や。文句ある？　……お前がうまそうに食うんやったら、俺の分もやるわ。",
+                "クリスマスも残り半分やな。街はもうええやろ。ソファ空けといたから、こっち来て一緒にだらだらしよ。"
             ]
         },
         nochevieja: {
@@ -96,7 +104,8 @@
         if (month === 4 && day === 23) return ["santJordi", EVENTS.santJordi];
         if (month === 7 && day === 7) return ["tanabata", EVENTS.tanabata];
         if (month === 10 && day === 31) return ["halloween", EVENTS.halloween];
-        if (month === 12 && (day === 24 || day === 25)) return ["christmas", EVENTS.christmas];
+        if (month === 12 && day === 24) return ["christmasEve", EVENTS.christmasEve];
+        if (month === 12 && day === 25) return ["christmas", EVENTS.christmas];
         if (month === 12 && day === 31) return ["nochevieja", EVENTS.nochevieja];
         return null;
     }
@@ -180,7 +189,7 @@
         }
         return new Date(now.getFullYear(),now.getMonth(),now.getDate());
     }
-    const archiveNames={newYear:"元日",valentine:"バレンタイン",santJordi:"本と薔薇の日 · Sant Jordi",tanabata:"七夕",halloween:"ハロウィン",christmas:"クリスマス",nochevieja:"大晦日 · Nochevieja"};
+    const archiveNames={newYear:"元日",valentine:"バレンタイン",santJordi:"本と薔薇の日 · Sant Jordi",tanabata:"七夕",halloween:"ハロウィン",christmasEve:"クリスマス・イヴ",christmas:"クリスマス",nochevieja:"大晦日 · Nochevieja"};
     function getSendaEventArchive(year,now=new Date()){
         year=Number(year);const start=getSendaEventArchiveStart(now);
         if(!Number.isInteger(year)||year<start.getFullYear()||year>now.getFullYear())return [];
@@ -204,7 +213,7 @@
             const seasonal=seasonalEvent(date);
             if(seasonal){
                 const [id,event]=seasonal;
-                add(id==="christmas"&&d===24?"クリスマス・イヴ":archiveNames[id]||event.label,id,"当日",event.lines);
+                add(archiveNames[id]||event.label,id,"当日",event.lines);
             }
         }
         return result.sort((a,b)=>b.month-a.month||b.day-a.day);

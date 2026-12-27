@@ -249,14 +249,7 @@
     if(period)period.textContent=start.toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric'})+'から今日まで';
     const entries=window.getSendaEventArchive(Number(year.value));
     records.replaceChildren();
-    const selectedYear=Number(year.value);
-    const now=new Date();
-    const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
-    const adventDays=(window.SendaAdventData?.days||[]).filter(day=>{
-      const date=new Date(selectedYear,11,day.day);
-      return day.audio&&date>=start&&date<=today&&window.SendaAdvent?.isUnlocked(selectedYear,day.day,now);
-    });
-    if(!entries.length&&!adventDays.length){records.textContent='この年の記録はまだないで。';return;}
+    if(!entries.length){records.textContent='この年の記録はまだないで。';return;}
     for(const entry of entries){
       const detail=document.createElement('details');
       detail.className='senda-event-dialogue';
@@ -274,40 +267,6 @@
       }
       if(entry.giftKnown===false){const p=document.createElement('p');p.className='senda-event-archive-note';p.textContent='この年の贈り物の記録がないため、書名や花は共通の表現で表示しています。';detail.append(p);}
       records.append(detail);
-    }
-    if(adventDays.length){
-      const collection=document.createElement('details');
-      collection.id='sendaAdventVoiceArchive';collection.className='senda-event-dialogue';
-      const heading=document.createElement('summary');
-      const date=document.createElement('span');date.className='senda-event-record-date';date.textContent='12月';
-      const name=document.createElement('span');name.textContent='アドベントのボイス';
-      const count=document.createElement('small');count.textContent=adventDays.length+'件';
-      heading.append(date,name,count);collection.append(heading);
-      const list=document.createElement('div');list.className='senda-archive-voice-list';
-      for(const day of adventDays.slice().reverse()){
-        const button=document.createElement('button');button.type='button';
-        button.className='senda-archive-voice-button';button.dataset.adventDay=String(day.day);
-        const label=document.createElement('span');label.textContent='12/'+String(day.day).padStart(2,'0')+' · '+day.theme;
-        const playLabel=document.createElement('span');playLabel.className='senda-archive-voice-label';playLabel.textContent='▶ 再生';
-        button.append(label,playLabel);
-        button.setAttribute('aria-label',label.textContent+'のボイスを再生');
-        button.addEventListener('click',()=>{
-          $('closeHuella').click();
-          const restore=()=>{
-            $('openHuella').click();archiveTab.click();
-            const restored=$('sendaAdventVoiceArchive');
-            if(restored){restored.open=true;restored.querySelector('[data-advent-day="'+day.day+'"]')?.focus({preventScroll:true});}
-          };
-          if(!window.SendaAdvent?.openArchiveDay(selectedYear,day.day)){restore();return;}
-          const dialog=$('adventDialog');
-          const observer=new MutationObserver(()=>{
-            if(!dialog.open){observer.disconnect();restore();}
-          });
-          observer.observe(dialog,{attributes:true,attributeFilter:['open']});
-        });
-        list.append(button);
-      }
-      collection.append(list);records.append(collection);
     }
   };
   const setArchive=(mode)=>{
@@ -371,7 +330,7 @@
     if(!list.children.length) list.textContent='まだ記念日の記録はないで。';
     const words=document.createElement('details');
     words.id='sendaEventWordArchive';words.className='senda-event-word-archive';
-    words.innerHTML='<summary><span class="efemerides-date">PALABRAS DE ESOS DÍAS</span><strong>あの日の言葉</strong><span>記念日や季節の限定セリフ・ボイスを見返す</span></summary><div class="senda-event-word-body"><label for="sendaEventYear">年</label><select id="sendaEventYear"></select><p class="senda-event-archive-note"><span id="sendaEventPeriod"></span><br>一緒に過ごした期間に用意されていたセリフ。実際の表示履歴ではありません。</p><div id="sendaEventRecords"></div></div>';
+    words.innerHTML='<summary><span class="efemerides-date">PALABRAS DE ESOS DÍAS</span><strong>あの日の言葉</strong><span>記念日や季節の限定セリフを読み返す</span></summary><div class="senda-event-word-body"><label for="sendaEventYear">年</label><select id="sendaEventYear"></select><p class="senda-event-archive-note"><span id="sendaEventPeriod"></span><br>一緒に過ごした期間に用意されていたセリフ。実際の表示履歴ではありません。</p><div id="sendaEventRecords"></div></div>';
     list.append(words);
     const yearSelect=$('sendaEventYear');
     yearSelect.addEventListener('change',renderDialogueArchive);
