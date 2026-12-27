@@ -9,6 +9,7 @@
     const DB_NAME = "senda-huella-db";
     const DB_VERSION = 2;
     const STORE_NAME = "memories";
+    const ALBUM_PAGE_SIZE = 25;
 
     const $ = id => document.getElementById(id);
     const elements = {
@@ -17,6 +18,8 @@
         albumPanel: $("huellaAlbumPanel"), calendarPanel: $("huellaCalendarPanel"),
         fileInput: $("huellaFileInput"), addPhoto: $("huellaAddButton"), grid: $("huellaGrid"),
         empty: $("huellaEmpty"), count: $("huellaCount"),
+        pager: $("huellaPager"), pageStatus: $("huellaPageStatus"),
+        prevPage: $("huellaPrevPage"), nextPage: $("huellaNextPage"),
         register: $("huellaPhotoRegister"), registerForm: $("huellaPhotoRegisterForm"),
         registerPreview: $("huellaPhotoRegisterPreview"), registerCount: $("huellaPhotoRegisterCount"),
         registerDate: $("huellaPhotoRegisterDate"), registerNote: $("huellaPhotoRegisterNote"),
@@ -49,6 +52,8 @@
     let currentPhoto = null;
     let pendingPhotos = [];
     let pendingPreviewUrl = "";
+    let albumPage = 0;
+    let albumRenderId = 0;
     let selectedDate = startOfDay(new Date());
     let calendarMonth = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1);
     let lastPhotoCommentIndex = -1;
@@ -169,8 +174,10 @@
 
     async function renderAlbum() {
         if (!elements.grid) return;
-        revokeUrls();
+        const renderId = ++albumRenderId;
         const entries = await getAllEntries();
+        if (renderId !== albumRenderId) return;
+        revokeUrls();
         const photos = entries.filter(entry => entry.entryType === "memory" && entry.imageBlob instanceof Blob)
             .sort((a, b) => {
                 const aDate = /^\d{4}-\d{2}-\d{2}$/.test(a.dateKey || "") ? a.dateKey : "";
@@ -179,10 +186,17 @@
                 if (aDate !== bDate) return aDate ? -1 : 1;
                 return (b.createdAt || 0) - (a.createdAt || 0);
             });
+        const totalPages = Math.max(1, Math.ceil(photos.length / ALBUM_PAGE_SIZE));
+        albumPage = Math.min(Math.max(0, albumPage), totalPages - 1);
+        const pagePhotos = photos.slice(albumPage * ALBUM_PAGE_SIZE, (albumPage + 1) * ALBUM_PAGE_SIZE);
         elements.grid.replaceChildren();
         elements.count.textContent = `${photos.length}枚`;
         elements.empty.hidden = photos.length > 0;
-        photos.forEach(photo => {
+        elements.pager.hidden = photos.length <= ALBUM_PAGE_SIZE;
+        elements.pageStatus.textContent = `${albumPage + 1} / ${totalPages}`;
+        elements.prevPage.disabled = albumPage === 0;
+        elements.nextPage.disabled = albumPage >= totalPages - 1;
+        pagePhotos.forEach(photo => {
             const button = document.createElement("button");
             button.type = "button";
             button.className = "huella-photo";
@@ -274,6 +288,7 @@
     }
 
     function openOverlay() {
+        albumPage = 0;
         elements.overlay.hidden = false;
         document.body.classList.add("huella-open");
         switchMode("album");
@@ -364,6 +379,7 @@
                 await putEntry({ id: makeId(), entryType: "memory", imageBlob: file, fileName: file.name || "huella-image", mimeType: file.type || "application/octet-stream", createdAt, dateKey: chosenDate, addedAt: createdAt, note, title: "", body: "", time: "" });
             }
             closePhotoRegistration();
+            albumPage = 0;
             await renderAlbum();
         } catch (error) { console.error(error); alert("写真を保存できませんでした。端末の空き容量を確認してください。"); }
         finally { submit.disabled = false; submit.textContent = "Huellaへ保存"; }
@@ -449,6 +465,15 @@
     elements.close?.addEventListener("click", closeOverlay);
     elements.albumTab?.addEventListener("click", () => switchMode("album"));
     elements.calendarTab?.addEventListener("click", () => switchMode("calendar"));
+    function changeAlbumPage(direction) {
+        if ((direction < 0 && elements.prevPage.disabled) || (direction > 0 && elements.nextPage.disabled)) return;
+        albumPage += direction;
+        elements.prevPage.disabled = true;
+        elements.nextPage.disabled = true;
+        renderAlbum();
+    }
+    elements.prevPage?.addEventListener("click", () => changeAlbumPage(-1));
+    elements.nextPage?.addEventListener("click", () => changeAlbumPage(1));
     elements.addPhoto?.addEventListener("click", () => elements.fileInput.click());
     elements.fileInput?.addEventListener("change", event => openPhotoRegistration(event.target.files));
     elements.registerForm?.addEventListener("submit", savePhotoRegistration);

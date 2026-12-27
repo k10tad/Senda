@@ -3799,6 +3799,46 @@ body.alarm-mode::before {
     padding: 6px 38px 42px;
 }
 
+.huella-pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 0 16px 24px;
+}
+
+.huella-grid:has(+ .huella-pager:not([hidden])) {
+    padding-bottom: 12px;
+}
+
+.huella-pager[hidden] {
+    display: none !important;
+}
+
+.huella-pager button {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid rgba(198, 165, 93, 0.42);
+    border-radius: 8px;
+    background: linear-gradient(145deg, #415034, #253020);
+    color: #f1e2bb;
+    font: 22px/1 Georgia, "Times New Roman", serif;
+    box-shadow: 0 5px 12px rgba(43, 35, 22, 0.14);
+}
+
+.huella-pager button:disabled {
+    opacity: 0.32;
+    cursor: default;
+}
+
+.huella-pager output {
+    min-width: 56px;
+    color: #655b46;
+    font: 14px/1 Georgia, "Times New Roman", serif;
+    text-align: center;
+}
+
 .huella-photo {
     position: relative;
     aspect-ratio: 1;

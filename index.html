@@ -14,7 +14,7 @@
     <link rel="apple-touch-icon" href="./assets/icon/apple-touch-icon.png?v=4">
     <link rel="apple-touch-icon-precomposed" href="./assets/icon/apple-touch-icon.png?v=4">
     <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon/icon-192.png?v=4">
-    <link rel="stylesheet" href="style.css?v=28">
+    <link rel="stylesheet" href="style.css?v=29">
 <link rel="stylesheet" href="style-room-refresh.css?v=18">
 <link rel="stylesheet" href="style-dime.css?v=3">
 <link rel="stylesheet" href="advent.css?v=6">
@@ -421,6 +421,11 @@
                 <span>残しときたい一枚から始めよな。</span>
             </div>
             <div id="huellaGrid" class="huella-grid" aria-live="polite"></div>
+            <nav id="huellaPager" class="huella-pager" aria-label="写真のページ送り" hidden>
+                <button id="huellaPrevPage" type="button" aria-label="前のページ">‹</button>
+                <output id="huellaPageStatus" aria-live="polite">1 / 1</output>
+                <button id="huellaNextPage" type="button" aria-label="次のページ">›</button>
+            </nav>
         </section>
 
         <section id="huellaCalendarPanel" class="huella-mode-panel" hidden>
@@ -606,7 +611,7 @@
 <script src="js/companion-days.js?v=1"></script>
 <script src="js/birthday.js?v=3"></script>
 <script src="js/sant-jordi.js?v=7"></script>
-<script src="js/huella.js?v=5"></script>
+<script src="js/huella.js?v=6"></script>
 <script src="js/backup.js?v=2"></script>
 <script src="js/activity.js?v=6"></script>
 <script src="js/rhythm.js?v=2"></script>
