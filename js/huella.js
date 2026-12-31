@@ -54,6 +54,7 @@
     let pendingPreviewUrl = "";
     let albumPage = 0;
     let albumRenderId = 0;
+    let albumSnapshot = null, viewerUrl = "", photoSaving = false;
     let selectedDate = startOfDay(new Date());
     let calendarMonth = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1);
     let lastPhotoCommentIndex = -1;
@@ -119,7 +120,7 @@
             const tx = db.transaction(STORE_NAME, mode);
             const store = tx.objectStore(STORE_NAME);
             let result;
-            try { result = action(store); } catch (error) { reject(error); return; }
+            try { result = action(store); } catch (error) { try { tx.abort(); } catch (_) {} reject(error); return; }
             tx.oncomplete = () => resolve(result);
             tx.onerror = () => reject(tx.error);
             tx.onabort = () => reject(tx.error || new Error("Huellaの保存処理が中断されました。"));
@@ -147,9 +148,13 @@
         return normalized;
     }
 
-    const putEntry = entry => withStore("readwrite", store => store.put(normalizeEntry(entry)));
-    const deleteEntry = id => withStore("readwrite", store => store.delete(id));
-    const clearEntries = () => withStore("readwrite", store => store.clear());
+    async function writeEntries(entries) {
+        await withStore("readwrite", store => { for (const entry of entries) store.put(normalizeEntry(entry)); });
+        ++albumRenderId; albumSnapshot = null;
+    }
+    const putEntry = entry => writeEntries([entry]);
+    const deleteEntry = async id => { await withStore("readwrite", store => store.delete(id)); ++albumRenderId; albumSnapshot = null; };
+    const clearEntries = async () => { await withStore("readwrite", store => store.clear()); ++albumRenderId; albumSnapshot = null; };
 
     function makeId() {
         return crypto?.randomUUID?.() || `huella-${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -174,12 +179,12 @@
     function objectUrl(blob) { const url = URL.createObjectURL(blob); activeUrls.add(url); return url; }
 
     async function renderAlbum() {
-        if (!elements.grid) return;
+        if (!elements.grid || elements.overlay.hidden || elements.albumPanel.hidden) return;
         const renderId = ++albumRenderId;
-        const entries = await getAllEntries();
+        const entries = albumSnapshot || await getAllEntries();
         if (renderId !== albumRenderId) return;
         revokeUrls();
-        const photos = entries.filter(entry => entry.entryType === "memory" && entry.imageBlob instanceof Blob)
+        const photos = albumSnapshot || entries.filter(entry => entry.entryType === "memory" && entry.imageBlob instanceof Blob)
             .sort((a, b) => {
                 const aDate = /^\d{4}-\d{2}-\d{2}$/.test(a.dateKey || "") ? a.dateKey : "";
                 const bDate = /^\d{4}-\d{2}-\d{2}$/.test(b.dateKey || "") ? b.dateKey : "";
@@ -187,6 +192,7 @@
                 if (aDate !== bDate) return aDate ? -1 : 1;
                 return (b.createdAt || 0) - (a.createdAt || 0);
             });
+        albumSnapshot = photos;
         const totalPages = Math.max(1, Math.ceil(photos.length / ALBUM_PAGE_SIZE));
         albumPage = Math.min(Math.max(0, albumPage), totalPages - 1);
         const pagePhotos = photos.slice(albumPage * ALBUM_PAGE_SIZE, (albumPage + 1) * ALBUM_PAGE_SIZE);
@@ -207,6 +213,7 @@
             image.src = objectUrl(photo.imageBlob);
             image.alt = photo.note || "Huellaの写真";
             image.loading = "lazy";
+            image.decoding = "async";
             const label = document.createElement("span");
             label.textContent = displayDate.toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" });
             button.append(image, label);
@@ -285,7 +292,7 @@
         elements.calendarTab.classList.toggle("active", !album);
         elements.albumTab.setAttribute("aria-selected", String(album));
         elements.calendarTab.setAttribute("aria-selected", String(!album));
-        album ? renderAlbum() : renderCalendar();
+        if (album) renderAlbum(); else { ++albumRenderId; revokeUrls(); albumSnapshot = null; elements.grid.replaceChildren(); renderCalendar(); }
     }
 
     function openOverlay() {
@@ -303,7 +310,7 @@
             if (journal) journal.scrollTop = 0;
         });
     }
-    function closeOverlay() { closePhotoRegistration(); closePhoto(); closeEditor(); elements.overlay.hidden = true; document.body.classList.remove("huella-open"); }
+    function closeOverlay() { if (photoSaving) return; ++albumRenderId; closePhotoRegistration(); closePhoto(); closeEditor(); revokeUrls(); albumSnapshot = null; elements.grid.replaceChildren(); elements.overlay.hidden = true; document.body.classList.remove("huella-open"); }
 
     function nextPhotoComment() {
         if (PHOTO_COMMENTS.length < 2) return PHOTO_COMMENTS[0] || "";
@@ -315,7 +322,9 @@
 
     function openPhoto(photo) {
         currentPhoto = photo;
-        elements.viewerImage.src = objectUrl(photo.imageBlob);
+        if (viewerUrl) URL.revokeObjectURL(viewerUrl);
+        viewerUrl = URL.createObjectURL(photo.imageBlob);
+        elements.viewerImage.src = viewerUrl;
         elements.viewerImage.alt = photo.note || "Huellaの写真";
         elements.viewerNote.value = photo.note || "";
         elements.viewerDate.value = photo.dateKey || dateKeyFromTimestamp(photo.createdAt);
@@ -332,11 +341,14 @@
     function closePhoto() {
         elements.viewer.hidden = true;
         elements.viewerImage.removeAttribute("src");
+        if (viewerUrl) URL.revokeObjectURL(viewerUrl);
+        viewerUrl = "";
         if (elements.harryComment) elements.harryComment.textContent = "";
         currentPhoto = null;
     }
 
     function openPhotoRegistration(files) {
+        if (photoSaving) return;
         pendingPhotos = Array.from(files || []).filter(file => file.type.startsWith("image/"));
         if (!pendingPhotos.length) {
             elements.fileInput.value = "";
@@ -354,7 +366,7 @@
     }
 
     function closePhotoRegistration() {
-        if (!elements.register) return;
+        if (!elements.register || photoSaving) return;
         elements.register.hidden = true;
         elements.fileInput.value = "";
         pendingPhotos = [];
@@ -367,23 +379,31 @@
 
     async function savePhotoRegistration(event) {
         event.preventDefault();
-        if (!pendingPhotos.length) return;
+        if (!pendingPhotos.length || photoSaving) return;
         const submit = elements.registerForm.querySelector('button[type="submit"]');
         const chosenDate = elements.registerDate.value || dateKey(new Date());
         const note = elements.registerNote.value.trim();
         const started = Date.now();
+        photoSaving = true;
         submit.disabled = true;
         submit.textContent = "保存中…";
+        let committed = false;
         try {
-            for (const [index, file] of pendingPhotos.entries()) {
+            const batch = pendingPhotos.map((file, index) => {
                 const createdAt = started + index;
-                await putEntry({ id: makeId(), entryType: "memory", imageBlob: file, fileName: file.name || "huella-image", mimeType: file.type || "application/octet-stream", createdAt, dateKey: chosenDate, addedAt: createdAt, note, title: "", body: "", time: "" });
-            }
+                return { id: makeId(), entryType: "memory", imageBlob: file, fileName: file.name || "huella-image", mimeType: file.type || "application/octet-stream", createdAt, dateKey: chosenDate, addedAt: createdAt, note, title: "", body: "", time: "" };
+            });
+            await writeEntries(batch);
+            committed = true;
+        } catch (error) {
+            console.error(error);
+            alert("写真は保存されませんでした。端末の空き容量を確認して、同じ選択のまま再試行できます。");
+        } finally { photoSaving = false; submit.disabled = false; submit.textContent = "Huellaへ保存"; }
+        if (committed) {
             closePhotoRegistration();
             albumPage = 0;
-            await renderAlbum();
-        } catch (error) { console.error(error); alert("写真を保存できませんでした。端末の空き容量を確認してください。"); }
-        finally { submit.disabled = false; submit.textContent = "Huellaへ保存"; }
+            try { await renderAlbum(); } catch (error) { console.error(error); alert("写真は保存できましたが、一覧の更新ができませんでした。Huellaを開き直してください。"); }
+        }
     }
 
     async function savePhoto() {
@@ -466,6 +486,7 @@
                 }
             } catch (error) { abort(error); }
         });
+        ++albumRenderId; albumSnapshot = null;
         // A display failure must not falsely report a committed restore as failed.
         try { await renderAlbum(); } catch (error) { console.error(error); }
     }

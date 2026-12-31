@@ -74,40 +74,51 @@
         ]);
     }
 
-    function createZip(files) {
-        const localParts = [];
-        const centralParts = [];
-        let offset = 0;
+    // Read large files in 1 MiB blocks; build an uncompressed ZIP out of Blob parts.
+    async function blobCrc32(blob, onChunk) {
+        let crc = -1;
+        for (let offset = 0; offset < blob.size; offset += 1024 * 1024) {
+            const bytes = new Uint8Array(await blob.slice(offset, offset + 1024 * 1024).arrayBuffer());
+            for (const byte of bytes) {
+                crc ^= byte;
+                for (let j = 0; j < 8; j++) crc = (crc >>> 1) ^ (0xEDB88320 & -(crc & 1));
+            }
+            onChunk?.(bytes.length);
+            await new Promise(resolve => setTimeout(resolve, 0));
+        }
+        return (crc ^ -1) >>> 0;
+    }
+
+    async function createZip(files, onProgress) {
+        const localParts = [], centralParts = [];
+        let offset = 0, processed = 0;
         const stamp = dosDateTime();
-
-        files.forEach(function (file) {
+        if (files.length > 65535) throw new Error("写真が多いためZIPの件数上限を超えています。");
+        for (const file of files) {
             const name = textEncoder.encode(file.name);
-            const data = file.data instanceof Uint8Array ? file.data : new Uint8Array(file.data);
-            const crc = crc32(data);
-
+            const data = file.data instanceof Blob ? file.data : new Blob([file.data]);
+            if (data.size > 0xffffffff || offset + data.size + 30 + name.length > 0xffffffff || name.length > 65535)
+                throw new Error("バックアップがZIPの容量上限を超えています。");
+            const crc = await blobCrc32(data, bytes => { processed += bytes; onProgress?.(processed); });
             const localHeader = concatArrays([
-                u32(0x04034b50), u16(20), u16(0x0800), u16(0),
-                u16(stamp.time), u16(stamp.date), u32(crc),
-                u32(data.length), u32(data.length), u16(name.length), u16(0), name
+                u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(stamp.time),u16(stamp.date),
+                u32(crc),u32(data.size),u32(data.size),u16(name.length),u16(0),name
             ]);
-            localParts.push(localHeader, data);
-
-            const centralHeader = concatArrays([
-                u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0),
-                u16(stamp.time), u16(stamp.date), u32(crc),
-                u32(data.length), u32(data.length), u16(name.length), u16(0),
-                u16(0), u16(0), u16(0), u32(0), u32(offset), name
-            ]);
-            centralParts.push(centralHeader);
-            offset += localHeader.length + data.length;
-        });
-
+            localParts.push(localHeader,data);
+            centralParts.push(concatArrays([
+                u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),u16(stamp.time),u16(stamp.date),
+                u32(crc),u32(data.size),u32(data.size),u16(name.length),u16(0),
+                u16(0),u16(0),u16(0),u32(0),u32(offset),name
+            ]));
+            offset += localHeader.length + data.size;
+        }
         const central = concatArrays(centralParts);
+        if (offset + central.length + 22 > 0xffffffff) throw new Error("バックアップがZIPの容量上限を超えています。");
         const end = concatArrays([
-            u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length),
-            u32(central.length), u32(offset), u16(0)
+            u32(0x06054b50),u16(0),u16(0),u16(files.length),u16(files.length),
+            u32(central.length),u32(offset),u16(0)
         ]);
-        return concatArrays([...localParts, central, end]);
+        return new Blob([...localParts,central,end],{type:"application/zip"});
     }
 
     function readU16(view, offset) {
@@ -118,43 +129,49 @@
         return view.getUint32(offset, true);
     }
 
-    function parseZip(bytes) {
-        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    // Validate each ZIP entry without materializing the full archive in memory.
+    async function parseZip(blob, onProgress) {
         const files = new Map(), local = new Map();
         let offset = 0;
         const invalid = () => new Error("バックアップファイルが壊れています。");
-        while (offset + 4 <= bytes.length && readU32(view, offset) === 0x04034b50) {
-            if (offset + 30 > bytes.length) throw invalid();
-            const flags = readU16(view, offset + 6), method = readU16(view, offset + 8);
-            const crc = readU32(view, offset + 14), compressed = readU32(view, offset + 18), size = readU32(view, offset + 22);
-            const nameLength = readU16(view, offset + 26), extraLength = readU16(view, offset + 28);
-            if (method !== 0 || (flags & ~0x0800) !== 0 || compressed !== size) throw new Error("このバックアップの圧縮方式には対応していません。");
-            const nameStart = offset + 30, dataStart = nameStart + nameLength + extraLength, end = dataStart + size;
-            if (!nameLength || end > bytes.length) throw invalid();
-            const name = textDecoder.decode(bytes.slice(nameStart, nameStart + nameLength));
-            const data = bytes.slice(dataStart, end);
-            if (files.has(name) || crc32(data) !== crc) throw invalid();
-            files.set(name, data); local.set(name, {offset, crc, size});
-            offset = end;
+        async function read(at, size) {
+            if (at < 0 || at + size > blob.size) throw invalid();
+            return new Uint8Array(await blob.slice(at, at + size).arrayBuffer());
         }
-        const centralStart = offset, seen = new Set();
-        while (offset + 4 <= bytes.length && readU32(view, offset) === 0x02014b50) {
-            if (offset + 46 > bytes.length) throw invalid();
-            const flags=readU16(view,offset+8), method=readU16(view,offset+10), crc=readU32(view,offset+16);
-            const compressed=readU32(view,offset+20), size=readU32(view,offset+24);
-            const nameLength=readU16(view,offset+28), extraLength=readU16(view,offset+30), commentLength=readU16(view,offset+32);
-            const disk=readU16(view,offset+34), localOffset=readU32(view,offset+42);
+        const header = async (at,size) => new DataView((await read(at,size)).buffer);
+        const signature = async at => at + 4 <= blob.size ? readU32(await header(at,4),0) : 0;
+        while (await signature(offset) === 0x04034b50) {
+            const view = await header(offset,30);
+            const flags=readU16(view,6),method=readU16(view,8),crc=readU32(view,14),compressed=readU32(view,18),size=readU32(view,22);
+            const nameLength=readU16(view,26),extraLength=readU16(view,28);
+            if (method!==0 || (flags & ~0x0800)!==0 || compressed!==size) throw new Error("このバックアップの圧縮方式には対応していません。");
+            const nameStart=offset+30,dataStart=nameStart+nameLength+extraLength,end=dataStart+size;
+            if (!nameLength || end>blob.size) throw invalid();
+            const name=textDecoder.decode(await read(nameStart,nameLength));
+            const data=blob.slice(dataStart,end);
+            let checked=0;
+            if (files.has(name) || await blobCrc32(data, bytes => { checked += bytes; onProgress?.(dataStart+checked); })!==crc) throw invalid();
+            files.set(name,data);local.set(name,{offset,crc,size});
+            offset=end;
+        }
+        const centralStart=offset,seen=new Set();
+        while (await signature(offset) === 0x02014b50) {
+            const view=await header(offset,46);
+            const flags=readU16(view,8),method=readU16(view,10),crc=readU32(view,16),compressed=readU32(view,20),size=readU32(view,24);
+            const nameLength=readU16(view,28),extraLength=readU16(view,30),commentLength=readU16(view,32),disk=readU16(view,34),localOffset=readU32(view,42);
             const end=offset+46+nameLength+extraLength+commentLength;
-            if (!nameLength || end>bytes.length || disk!==0 || method!==0 || (flags & ~0x0800)!==0 || compressed!==size) throw invalid();
-            const name=textDecoder.decode(bytes.slice(offset+46,offset+46+nameLength)), record=local.get(name);
+            if (!nameLength || end>blob.size || disk!==0 || method!==0 || (flags&~0x0800)!==0 || compressed!==size) throw invalid();
+            const name=textDecoder.decode(await read(offset+46,nameLength)),record=local.get(name);
             if (!record || seen.has(name) || record.offset!==localOffset || record.crc!==crc || record.size!==size) throw invalid();
-            seen.add(name); offset=end;
+            seen.add(name);offset=end;
         }
-        if (!files.size || offset+22>bytes.length || readU32(view,offset)!==0x06054b50 ||
-            readU16(view,offset+4)!==0 || readU16(view,offset+6)!==0 ||
-            readU16(view,offset+8)!==files.size || readU16(view,offset+10)!==files.size ||
-            readU32(view,offset+12)!==offset-centralStart || readU32(view,offset+16)!==centralStart ||
-            seen.size!==files.size || offset+22+readU16(view,offset+20)!==bytes.length) throw invalid();
+        if (!files.size || offset+22>blob.size) throw invalid();
+        const view = await header(offset,22);
+        if (readU32(view,0)!==0x06054b50 || readU16(view,4)!==0 || readU16(view,6)!==0 ||
+            readU16(view,8)!==files.size || readU16(view,10)!==files.size ||
+            readU32(view,12)!==offset-centralStart || readU32(view,16)!==centralStart ||
+            seen.size!==files.size || offset+22+readU16(view,20)!==blob.size) throw invalid();
+        onProgress?.(blob.size);
         return files;
     }
 
@@ -183,10 +200,14 @@
         }
 
         backupButton.disabled = true;
+        if (restoreButton) restoreButton.disabled = true;
         setStatus("バックアップを作成中…");
 
         try {
+            const localSnapshot = collectSendaLocalStorage();
             const entries = await window.SendaHuella.getAllEntries();
+            const imageSize = entries.reduce((total, entry) => total + (entry.imageBlob?.size || 0), 0);
+            if (imageSize >= 100 * 1024 * 1024 && !confirm(`写真だけで約${Math.round(imageSize / 1024 / 1024)}MBあります。空き容量を確認し、作成中はアプリを閉じないでください。続けますか？`)) { setStatus("バックアップを中止しました。"); return; }
             const files = [];
             const huellaIndex = [];
             let photoCount = 0;
@@ -212,7 +233,7 @@
                     const original = safeFileName(entry.fileName || "image.bin");
                     const extension = original.includes(".") ? original.split(".").pop() : "bin";
                     const fileName = `huella/images/${String(photoCount).padStart(4, "0")}-${entry.id}.${extension}`;
-                    files.push({ name: fileName, data: new Uint8Array(await entry.imageBlob.arrayBuffer()) });
+                    files.push({ name: fileName, data: entry.imageBlob });
                     record.fileName = fileName;
                 }
 
@@ -230,12 +251,12 @@
 
             files.unshift(
                 { name: "manifest.json", data: textEncoder.encode(JSON.stringify(manifest, null, 2)) },
-                { name: "local-storage.json", data: textEncoder.encode(JSON.stringify(collectSendaLocalStorage(), null, 2)) },
+                { name: "local-storage.json", data: textEncoder.encode(JSON.stringify(localSnapshot, null, 2)) },
                 { name: "huella/index.json", data: textEncoder.encode(JSON.stringify(huellaIndex, null, 2)) }
             );
 
-            const zip = createZip(files);
-            const blob = new Blob([zip], { type: "application/zip" });
+            const bytesTotal = files.reduce((sum, f) => sum + (f.data instanceof Blob ? f.data.size : f.data.byteLength), 0);
+            const blob = await createZip(files, done => setStatus(`バックアップ作成中… ${Math.min(100,Math.floor(100*done/Math.max(1,bytesTotal)))}%`));
             const url = URL.createObjectURL(blob);
             const anchor = document.createElement("a");
             anchor.href = url;
@@ -243,13 +264,14 @@
             document.body.appendChild(anchor);
             anchor.click();
             anchor.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-            setStatus(`バックアップ完了。Huella ${huellaIndex.length}件（写真${photoCount}枚）を保存しました。`, "success");
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+            setStatus(`書き出しを開始しました。Huella ${huellaIndex.length}件（写真${photoCount}枚）。ファイルに保存されたことを確認してください。`, "success");
         } catch (error) {
             console.error(error);
             setStatus("バックアップを作成できませんでした。", "error");
         } finally {
             backupButton.disabled = false;
+            if (restoreButton) restoreButton.disabled = false;
         }
     }
 
@@ -267,18 +289,17 @@
         setStatus("バックアップを確認中…");
 
         try {
-            const bytes = new Uint8Array(await file.arrayBuffer());
-            const files = parseZip(bytes);
+            const files = await parseZip(file, done => setStatus(`バックアップ確認中… ${Math.min(100,Math.floor(100*done/Math.max(1,file.size)))}%`));
             const manifestBytes = files.get("manifest.json");
             const localBytes = files.get("local-storage.json");
             const indexBytes = files.get("huella/index.json");
             if (!manifestBytes || !localBytes || !indexBytes) throw new Error("必要なファイルがありません。");
 
-            const manifest = JSON.parse(textDecoder.decode(manifestBytes));
+            const manifest = JSON.parse(await manifestBytes.text());
             if (manifest?.format !== "senda-backup" || ![1,2].includes(manifest.version)) throw new Error("対応しているSendaのバックアップではありません。");
 
-            const localValues = JSON.parse(textDecoder.decode(localBytes));
-            const huellaIndex = JSON.parse(textDecoder.decode(indexBytes));
+            const localValues = JSON.parse(await localBytes.text());
+            const huellaIndex = JSON.parse(await indexBytes.text());
             if (!localValues || typeof localValues !== "object" || Array.isArray(localValues) ||
                 Object.values(localValues).some(value => typeof value !== "string") || !Array.isArray(huellaIndex))
                 throw new Error("バックアップの記録形式が正しくありません。");
@@ -311,10 +332,10 @@
 
                 if (entry.fileName) {
                     const imageBytes = files.get(entry.fileName);
-                    if (!/^huella\/images\/[^/]+$/.test(entry.fileName) || imagePaths.has(entry.fileName) || !imageBytes?.length)
+                    if (!/^huella\/images\/[^/]+$/.test(entry.fileName) || imagePaths.has(entry.fileName) || !imageBytes?.size)
                         throw new Error(`Huella画像が正しくありません: ${entry.fileName}`);
                     imagePaths.add(entry.fileName);
-                    restored.imageBlob = new Blob([imageBytes], { type: entry.mimeType || "application/octet-stream" });
+                    restored.imageBlob = imageBytes.slice(0, imageBytes.size, entry.mimeType || "application/octet-stream");
                     restored.fileName = entry.originalName || entry.fileName.split("/").pop();
                     photoCount += 1;
                 }

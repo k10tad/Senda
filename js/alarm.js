@@ -131,13 +131,11 @@ function cancelActiveAlarm() {
     if (alarmRingingPanel) alarmRingingPanel.hidden = true;
 }
 
-function triggerAlarm() {
+function triggerAlarm(targetKey = null) {
     if (alarmIsRinging) return;
     alarmIsRinging = true;
 
-    const now = new Date();
-    const minuteKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${now.getHours()}-${now.getMinutes()}`;
-    localStorage.setItem(SENDA_ALARM_KEYS.lastTriggered, minuteKey);
+    if (targetKey) localStorage.setItem(SENDA_ALARM_KEYS.lastTriggered, targetKey);
     localStorage.removeItem(SENDA_ALARM_KEYS.snoozeUntil);
 
     if (typeof stopSleepBgm === "function") stopSleepBgm();
@@ -188,26 +186,34 @@ function snoozeAlarm() {
     updateAlarmPreview();
 }
 
-function shouldTriggerAlarm() {
-    if (!isSavedAlarmEnabled() || alarmIsRinging) return false;
-
+// A suspended PWA cannot ring on schedule. On returning, allow a five-minute grace.
+const SENDA_ALARM_GRACE_MS = 5 * 60 * 1000;
+function pendingAlarm(now = new Date()) {
+    if (!isSavedAlarmEnabled() || alarmIsRinging) return null;
     const sleepStartedAt = Number(localStorage.getItem("sendaSleepStartedAt"));
-    if (!sleepStartedAt) return false;
+    if (!sleepStartedAt) return null;
     const snooze = getSnoozeUntil();
-    if (snooze) return Date.now() >= snooze;
-    if (Date.now() - sleepStartedAt < 60000) return false;
-
-    const now = new Date();
-    const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-    if (currentTime !== getSavedAlarmTime()) return false;
-
-    const minuteKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${now.getHours()}-${now.getMinutes()}`;
-    return localStorage.getItem(SENDA_ALARM_KEYS.lastTriggered) !== minuteKey;
+    if (snooze) {
+        if (now.getTime() >= snooze && now.getTime() - snooze <= SENDA_ALARM_GRACE_MS) return { key: null };
+        if (now.getTime() > snooze + SENDA_ALARM_GRACE_MS) localStorage.removeItem(SENDA_ALARM_KEYS.snoozeUntil);
+        else return null;
+    }
+    const [hour, minute] = getSavedAlarmTime().split(":").map(Number);
+    if (!Number.isInteger(hour) || hour < 0 || hour > 23 || !Number.isInteger(minute) || minute < 0 || minute > 59) return null;
+    const target = new Date(now);
+    target.setHours(hour, minute, 0, 0);
+    if (target > now) target.setDate(target.getDate() - 1);
+    const delay = now.getTime() - target.getTime();
+    if (delay > SENDA_ALARM_GRACE_MS || target.getTime() - sleepStartedAt < 60000) return null;
+    const key = `${target.getFullYear()}-${target.getMonth()}-${target.getDate()}-${target.getHours()}-${target.getMinutes()}`;
+    return localStorage.getItem(SENDA_ALARM_KEYS.lastTriggered) !== key ? { key } : null;
 }
+function shouldTriggerAlarm() { return Boolean(pendingAlarm()); }
 
 function checkAlarm() {
-        if (window.sendaRestoreInProgress) return;
-    if (shouldTriggerAlarm()) triggerAlarm();
+    if (window.sendaRestoreInProgress) return;
+    const pending = pendingAlarm();
+    if (pending) triggerAlarm(pending.key);
     updateAlarmPreview();
 }
 
@@ -223,4 +229,6 @@ if (saveAlarmButton) saveAlarmButton.addEventListener("click", saveAlarmSettings
 if (alarmWakeButton) alarmWakeButton.addEventListener("click", wakeFromAlarm);
 if (alarmSnoozeButton) alarmSnoozeButton.addEventListener("click", snoozeAlarm);
 
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkAlarm(); });
+window.addEventListener("pageshow", checkAlarm);
 loadAlarmSettings();
